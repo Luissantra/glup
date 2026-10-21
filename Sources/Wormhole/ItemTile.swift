@@ -18,6 +18,9 @@ struct ItemTile: View {
 
     @State private var thumbnail: NSImage?
     @State private var isHovering = false
+    /// Bumped when a drag of this tile starts, playing the emerge animation.
+    @State private var emerges = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
@@ -27,7 +30,8 @@ struct ItemTile: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8))
                 .overlay {
                     DragOutSource(controller: controller, item: item, url: url, isMissing: isMissing,
-                                  image: thumbnail ?? DragOutSourceView.placeholder(placeholderSymbol))
+                                  image: thumbnail ?? DragOutSourceView.placeholder(Self.placeholderSymbol(item.kind)),
+                                  onDragStart: { emerges += 1 })
                 }
                 .overlay {
                     if isSelected { RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.85), lineWidth: 1) }
@@ -52,6 +56,16 @@ struct ItemTile: View {
         }
         .foregroundStyle(.white.opacity(0.85))
         .opacity(isMissing ? 0.35 : 1)
+        // Emerge: the drag image cannot be animated once handed to AppKit, so the tile itself stretches
+        // out to 1.1 and springs back to 1 as the drag leaves it (a fade-in with Reduce Motion).
+        .keyframeAnimator(initialValue: 1.0, trigger: emerges) { [reduceMotion] content, t in
+            content
+                .scaleEffect(reduceMotion ? 1 : 1.1 - 0.1 * t)
+                .opacity(reduceMotion ? 0.6 + 0.4 * t : 1)
+        } keyframes: { _ in
+            MoveKeyframe(0.0)
+            SpringKeyframe(1.0, duration: 0.35, spring: .init(duration: 0.35, bounce: 0.2))
+        }
         .onHover { isHovering = $0 }
         .task(id: url) {
             thumbnail = nil
@@ -68,15 +82,15 @@ struct ItemTile: View {
         if let thumbnail {
             Image(nsImage: thumbnail).resizable().scaledToFit()
         } else {
-            Image(systemName: placeholderSymbol)
+            Image(systemName: Self.placeholderSymbol(item.kind))
                 .font(.system(size: 24))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(.white.opacity(0.08))
         }
     }
 
-    var placeholderSymbol: String {
-        switch item.kind {
+    static func placeholderSymbol(_ kind: PileItem.Kind) -> String {
+        switch kind {
         case .file: "doc"
         case .image: "photo"
         case .text: "text.alignleft"
@@ -102,6 +116,7 @@ final class DragOutSourceView: NSView, NSDraggingSource {
     var url: URL?
     var isMissing = false
     var image: NSImage?
+    var onDragStart: (() -> Void)?
 
     /// The item being dragged and the file whose security scope the drag holds open.
     private var draggedID: UUID?
@@ -132,6 +147,7 @@ final class DragOutSourceView: NSView, NSDraggingSource {
         draggingItem.setDraggingFrame(aspectFitFrame(for: image), contents: image)
         // Before the session starts, so the capsule is already in draggingOut when the cursor leaves it.
         controller.send(.dragOutBegan)
+        onDragStart?()
         beginDraggingSession(with: [draggingItem], event: event, source: self)
     }
 
@@ -182,6 +198,7 @@ struct DragOutSource: NSViewRepresentable {
     let url: URL?
     let isMissing: Bool
     let image: NSImage
+    let onDragStart: () -> Void
 
     func makeNSView(context: Context) -> DragOutSourceView { DragOutSourceView() }
 
@@ -191,5 +208,6 @@ struct DragOutSource: NSViewRepresentable {
         view.url = url
         view.isMissing = isMissing
         view.image = image
+        view.onDragStart = onDragStart
     }
 }
