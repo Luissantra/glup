@@ -15,6 +15,8 @@ import WormholeCore
     @ObservationIgnored private var panels: [NotchPanel] = []
     @ObservationIgnored private var screenObserver: (any NSObjectProtocol)?
     @ObservationIgnored private var dragWatcher: DragWatcher?
+    /// Polls the mouse button while a drag is in flight: global monitors may miss the mouse up of another app's drag.
+    @ObservationIgnored private var dragEndPoll: Timer?
     private static let log = Logger(subsystem: "com.luissantra.Wormhole", category: "AppController")
 
     init() {
@@ -54,6 +56,19 @@ import WormholeCore
         } else if state == .dormant {
             activeScreen = nil
         }
+        let dragging = state == .attentive || state == .openDrop
+        if dragging, dragEndPoll == nil {
+            let timer = Timer(timeInterval: 0.15, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    if NSEvent.pressedMouseButtons & 1 == 0 { self?.send(.dragEnded) }
+                }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            dragEndPoll = timer
+        } else if !dragging {
+            dragEndPoll?.invalidate()
+            dragEndPoll = nil
+        }
         for (i, panel) in panels.enumerated() where i < infos.count {
             panel.layout(for: i == activeScreen ? state : .dormant, info: infos[i])
         }
@@ -74,6 +89,8 @@ import WormholeCore
     private func rebuildPanels() {
         state = .dormant
         activeScreen = nil
+        dragEndPoll?.invalidate()
+        dragEndPoll = nil
         panels.forEach { $0.close() }
         panels = NSScreen.screens.indices.map { NotchPanel(screenIndex: $0, controller: self) }
         panels.forEach { $0.orderFrontRegardless() }

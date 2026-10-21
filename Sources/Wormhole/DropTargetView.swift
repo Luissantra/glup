@@ -23,6 +23,10 @@ final class DropTargetView: NSView {
         controller?.send(.dragExitedNotch)
     }
 
+    override func draggingEnded(_ sender: any NSDraggingInfo) {
+        controller?.send(.dragEnded)
+    }
+
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
         guard let controller, controller.accept(sender.draggingPasteboard) else { return false }
         controller.send(.dragEnded)
