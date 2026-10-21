@@ -1,0 +1,39 @@
+import CoreGraphics
+import Testing
+@testable import WormholeCore
+
+@Suite struct NotchGeometryTests {
+    static let virtual = ScreenInfo(frame: CGRect(x: 0, y: 0, width: 1920, height: 1080), auxiliaryTopLeft: nil, auxiliaryTopRight: nil)
+
+    @Test func physicalNotchRect() {
+        let s = ScreenInfo(
+            frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+            auxiliaryTopLeft: CGRect(x: 0, y: 950, width: 654, height: 32),
+            auxiliaryTopRight: CGRect(x: 858, y: 950, width: 654, height: 32))
+        #expect(NotchGeometry.hasPhysicalNotch(s))
+        #expect(NotchGeometry.notchRect(s) == CGRect(x: 654, y: 950, width: 204, height: 32))
+    }
+
+    @Test func virtualNotchRect() {
+        #expect(!NotchGeometry.hasPhysicalNotch(Self.virtual))
+        #expect(NotchGeometry.notchRect(Self.virtual) == CGRect(x: 860, y: 1048, width: 200, height: 32))
+    }
+
+    @Test func openRectAnchoredTop() {
+        #expect(NotchGeometry.openRect(Self.virtual) == CGRect(x: 780, y: 960, width: 360, height: 120))
+    }
+
+    @Test func externalScreenOffset() {
+        let s = ScreenInfo(frame: CGRect(x: 1512, y: 0, width: 2560, height: 1440), auxiliaryTopLeft: nil, auxiliaryTopRight: nil)
+        let r = NotchGeometry.notchRect(s)
+        #expect(r.midX == 1512 + 1280)
+        #expect(r.maxY == 1440)
+    }
+
+    @Test func screenIndexForCursor() {
+        let a = ScreenInfo(frame: CGRect(x: 0, y: 0, width: 1512, height: 982), auxiliaryTopLeft: nil, auxiliaryTopRight: nil)
+        let b = ScreenInfo(frame: CGRect(x: 1512, y: 0, width: 2560, height: 1440), auxiliaryTopLeft: nil, auxiliaryTopRight: nil)
+        #expect(NotchGeometry.screenIndex(containing: CGPoint(x: 2000, y: 500), in: [a, b]) == 1)
+        #expect(NotchGeometry.screenIndex(containing: CGPoint(x: -10, y: 500), in: [a, b]) == nil)
+    }
+}
