@@ -26,7 +26,7 @@ import Testing
     @Test func externalScreenOffset() {
         let s = ScreenInfo(frame: CGRect(x: 1512, y: 0, width: 2560, height: 1440), auxiliaryTopLeft: nil, auxiliaryTopRight: nil)
         let r = NotchGeometry.notchRect(s)
-        #expect(r.midX == 1512 + 1280)
+        #expect(r.midX == CGFloat(1512 + 1280))
         #expect(r.maxY == 1440)
     }
 
