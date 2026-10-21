@@ -25,12 +25,14 @@ final class NotchPanel: NSPanel {
 
     override var canBecomeKey: Bool { true }
 
-    /// ⌘V while the pick row is open pastes the clipboard into the pile.
-    override func keyDown(with event: NSEvent) {
+    /// ⌘V while the pick row is open pastes the clipboard into the pile. Handled as a key equivalent so the app's
+    /// Edit menu cannot take it first.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard let controller, controller.state == .openPick,
-              event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
-              event.charactersIgnoringModifiers == "v" else { return super.keyDown(with: event) }
+              event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command,
+              event.charactersIgnoringModifiers == "v" else { return super.performKeyEquivalent(with: event) }
         _ = controller.accept(.general)
+        return true
     }
 
     func layout(for state: WormholeState, info: ScreenInfo) {

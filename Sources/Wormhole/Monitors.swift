@@ -18,14 +18,14 @@ import os
         let mask: NSEvent.EventTypeMask = [.leftMouseDown, .leftMouseDragged, .leftMouseUp]
         // Global monitors see other apps' events; local ones see drags starting in our own panels.
         if let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] event in
-            MainActor.assumeIsolated { self?.handle(event.type) }
+            MainActor.assumeIsolated { self?.handle(event) }
         }) {
             monitors.append(global)
         } else {
             Self.log.error("Cannot install global mouse monitor")
         }
         if let local = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { [weak self] event in
-            MainActor.assumeIsolated { self?.handle(event.type) }
+            MainActor.assumeIsolated { self?.handle(event) }
             return event
         }) {
             monitors.append(local)
@@ -39,10 +39,11 @@ import os
         monitors.forEach(NSEvent.removeMonitor)
     }
 
-    private func handle(_ type: NSEvent.EventType) {
-        switch type {
+    private func handle(_ event: NSEvent) {
+        switch event.type {
         case .leftMouseDown:
-            baseline = NSPasteboard(name: .drag).changeCount
+            // Gestures starting in our own panels are our drag-outs, not drags to swallow.
+            baseline = event.window is NotchPanel ? nil : NSPasteboard(name: .drag).changeCount
             began = false
         case .leftMouseDragged:
             guard !began, let baseline, NSPasteboard(name: .drag).changeCount != baseline else { return }

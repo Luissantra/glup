@@ -16,6 +16,7 @@ import WormholeCore
     @ObservationIgnored private var screenObserver: (any NSObjectProtocol)?
     @ObservationIgnored private var dragWatcher: DragWatcher?
     /// Polls the mouse button while a drag is in flight: global monitors may miss the mouse up of another app's drag.
+    /// Runs in attentive and openDrop so it keeps going after the drag leaves the capsule.
     @ObservationIgnored private var dragEndPoll: Timer?
     private static let log = Logger(subsystem: "com.luissantra.Wormhole", category: "AppController")
 
@@ -30,7 +31,7 @@ import WormholeCore
             MainActor.assumeIsolated { self?.rebuildPanels() }
         }
         dragWatcher = DragWatcher(onBegan: { [weak self] in self?.send(.dragBegan) },
-                                  onEnded: { [weak self] in self?.send(.dragEnded) })
+                                  onEnded: { [weak self] in self?.endDragIfAttentive() })
     }
 
     /// Adds the pasteboard's content to the pile; unsupported content pulses the reject animation instead.
@@ -60,7 +61,7 @@ import WormholeCore
         if dragging, dragEndPoll == nil {
             let timer = Timer(timeInterval: 0.15, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated {
-                    if NSEvent.pressedMouseButtons & 1 == 0 { self?.send(.dragEnded) }
+                    if NSEvent.pressedMouseButtons & 1 == 0 { self?.endDragIfAttentive() }
                 }
             }
             RunLoop.main.add(timer, forMode: .common)
@@ -78,6 +79,12 @@ import WormholeCore
             // Give the keyboard back: re-ordering drops key status; the panel is transparent and never moves.
             panels.forEach { if $0.isKeyWindow { $0.orderOut(nil); $0.orderFrontRegardless() } }
         }
+    }
+
+    /// Mouse up and the button poll end only a drag outside the capsule. Over it (openDrop) the drag session ends
+    /// the gesture itself, so a drop delivered after the button went up still finds its destination.
+    private func endDragIfAttentive() {
+        if state == .attentive { send(.dragEnded) }
     }
 
     func screenInfos() -> [ScreenInfo] {
