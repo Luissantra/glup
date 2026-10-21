@@ -1,0 +1,80 @@
+import AppKit
+import Observation
+import os
+import WormholeCore
+
+@MainActor @Observable final class AppController {
+    let pile: Pile
+    let store: PileStore
+    private(set) var state: WormholeState = .dormant
+    /// Index in `NSScreen.screens` where the wormhole is open.
+    private(set) var activeScreen: Int?
+
+    @ObservationIgnored private var panels: [NotchPanel] = []
+    @ObservationIgnored private var screenObserver: (any NSObjectProtocol)?
+    private static let log = Logger(subsystem: "com.luissantra.Wormhole", category: "AppController")
+
+    init() {
+        store = PileStore.appDefault()
+        store.pruneOrphanImages(keeping: store.load())
+        pile = Pile(items: store.load(), store: store)
+        rebuildPanels()
+        screenObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.send(.close)
+                self?.rebuildPanels()
+            }
+        }
+    }
+
+    func send(_ event: WormholeEvent) {
+        let old = state
+        state = reduce(state, event)
+        guard state != old else { return }
+        let infos = screenInfos()
+        if old == .dormant {
+            activeScreen = NotchGeometry.screenIndex(containing: NSEvent.mouseLocation, in: infos) ?? 0
+        } else if state == .dormant {
+            activeScreen = nil
+        }
+        for (i, panel) in panels.enumerated() where i < infos.count {
+            panel.layout(for: i == activeScreen ? state : .dormant, info: infos[i])
+        }
+        if state == .openPick, let i = activeScreen, i < panels.count {
+            panels[i].makeKey()  // nonactivating panel: keyboard reaches us without activating the app
+        } else if state == .dormant {
+            panels.forEach { if $0.isKeyWindow { $0.resignKey() } }
+        }
+    }
+
+    func screenInfos() -> [ScreenInfo] {
+        NSScreen.screens.map(Self.screenInfo)
+    }
+
+    private func rebuildPanels() {
+        panels.forEach { $0.close() }
+        panels = NSScreen.screens.indices.map { NotchPanel(screenIndex: $0, controller: self) }
+        panels.forEach { $0.orderFrontRegardless() }
+        for screen in NSScreen.screens {
+            Self.log.info("""
+                screen frame=\(NSStringFromRect(screen.frame), privacy: .public) \
+                auxLeft=\(String(describing: screen.auxiliaryTopLeftArea), privacy: .public) \
+                auxRight=\(String(describing: screen.auxiliaryTopRightArea), privacy: .public)
+                """)
+        }
+    }
+
+    /// ScreenInfo wants global coordinates. On the built-in screen (origin 0,0) local and global coincide, so the
+    /// space of the auxiliary areas could not be told apart empirically; an area that does not lie inside the
+    /// screen frame must be screen-local and is shifted by the frame origin.
+    private static func screenInfo(_ screen: NSScreen) -> ScreenInfo {
+        let frame = screen.frame
+        func global(_ r: CGRect?) -> CGRect? {
+            r.map { frame.contains($0) ? $0 : $0.offsetBy(dx: frame.minX, dy: frame.minY) }
+        }
+        return ScreenInfo(frame: frame, auxiliaryTopLeft: global(screen.auxiliaryTopLeftArea),
+                          auxiliaryTopRight: global(screen.auxiliaryTopRightArea))
+    }
+}

@@ -36,4 +36,9 @@ import Testing
         #expect(NotchGeometry.screenIndex(containing: CGPoint(x: 2000, y: 500), in: [a, b]) == 1)
         #expect(NotchGeometry.screenIndex(containing: CGPoint(x: -10, y: 500), in: [a, b]) == nil)
     }
+
+    @Test func screenIndexIncludesTopEdge() {
+        let a = ScreenInfo(frame: CGRect(x: 0, y: 0, width: 1512, height: 982), auxiliaryTopLeft: nil, auxiliaryTopRight: nil)
+        #expect(NotchGeometry.screenIndex(containing: CGPoint(x: 756, y: a.frame.maxY), in: [a]) == 0)
+    }
 }

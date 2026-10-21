@@ -36,6 +36,7 @@ public enum NotchGeometry {
     }
 
     public static func screenIndex(containing p: CGPoint, in screens: [ScreenInfo]) -> Int? {
-        screens.firstIndex { $0.frame.contains(p) }
+        // Inclusive of maxX/maxY: the cursor sits on the top row (y == maxY) when it touches the notch.
+        screens.firstIndex { ($0.frame.minX...$0.frame.maxX).contains(p.x) && ($0.frame.minY...$0.frame.maxY).contains(p.y) }
     }
 }
