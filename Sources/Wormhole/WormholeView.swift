@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 import WormholeCore
 
@@ -12,6 +11,8 @@ struct WormholeView: View {
     @State private var resolutions: [UUID: FileResolution] = [:]
 
     private static let foreground = Color.white.opacity(0.85)
+    /// Width of the black wing (or pill, on virtual screens) holding the content dot and count.
+    private static let wingWidth: CGFloat = 28
 
     var body: some View {
         // Only the active screen opens; the others keep their dormant look.
@@ -20,7 +21,13 @@ struct WormholeView: View {
         let showsTiles = state == .openPick || state == .draggingOut
         ZStack(alignment: .top) {
             capsule(state, items: items)
-            if state == .dormant && !items.isEmpty { contentBadge(count: items.count) }
+            if state == .dormant && !items.isEmpty && !NotchGeometry.hasPhysicalNotch(info) {
+                // Virtual screens: only a small pill right of the virtual notch position.
+                contentBadge(count: items.count)
+                    .background(.black, in: UnevenRoundedRectangle(bottomLeadingRadius: Self.wingWidth / 2,
+                                                                   bottomTrailingRadius: Self.wingWidth / 2))
+                    .offset(x: (notch.width + Self.wingWidth) / 2)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onChange(of: showsTiles ? items.map(\.id) : [], initial: true) { _, ids in
@@ -36,9 +43,15 @@ struct WormholeView: View {
         case .attentive: CGSize(width: notch.width + 8, height: notch.height + 4)
         case .openDrop, .openPick, .draggingOut: NotchGeometry.openSize
         }
+        // Physical notch with content: the black shape grows a wing to the right holding dot and count.
+        let wing = state == .dormant && !items.isEmpty && NotchGeometry.hasPhysicalNotch(info) ? Self.wingWidth : 0
         return UnevenRoundedRectangle(bottomLeadingRadius: 20, bottomTrailingRadius: 20)
             .fill(.black)
-            .frame(width: size.width, height: size.height)
+            .frame(width: size.width + wing, height: size.height)
+            .overlay(alignment: .trailing) {
+                if wing > 0 { contentBadge(count: items.count) }
+            }
+            .offset(x: wing / 2)
             .overlay {
                 Group {
                     switch state {
@@ -58,7 +71,10 @@ struct WormholeView: View {
             .opacity(state == .dormant && !NotchGeometry.hasPhysicalNotch(info) ? 0 : 1)
     }
 
-    private func tiles(_ items: [PileItem]) -> some View {
+    @ViewBuilder private func tiles(_ items: [PileItem]) -> some View {
+        if items.isEmpty {
+            Text("Suelta aquí").font(.caption).foregroundStyle(.white.opacity(0.4))
+        }
         HStack(alignment: .top, spacing: 8) {
             ForEach(items) { item in
                 let resolution = resolutions[item.id]
@@ -69,17 +85,14 @@ struct WormholeView: View {
         }
     }
 
-    /// Dot and count in the right wing, outside the notch, vertically centered in the menu bar.
+    /// Dot and count, sized to the wing (or pill) right of the notch.
     private func contentBadge(count: Int) -> some View {
-        let barHeight = NotchGeometry.hasPhysicalNotch(info) ? notch.height : NSStatusBar.system.thickness
-        return HStack(spacing: 4) {
+        HStack(spacing: 3) {
             Circle().frame(width: 6, height: 6)
             Text("\(count)").font(.caption2).monospacedDigit()
         }
         .foregroundStyle(Self.foreground)
-        .frame(height: barHeight)
-        .padding(.leading, (NotchGeometry.openSize.width + notch.width) / 2 + 6)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(width: Self.wingWidth, height: notch.height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(count) elementos en Wormhole")
     }
