@@ -12,7 +12,7 @@ struct WormholeView: View {
 
     private static let foreground = Color.white.opacity(0.85)
     /// Width of the black wing (or pill, on virtual screens) holding the content dot and count.
-    private static let wingWidth: CGFloat = 28
+    static let wingWidth: CGFloat = 28
 
     var body: some View {
         // Only the active screen opens; the others keep their dormant look.
@@ -81,7 +81,8 @@ struct WormholeView: View {
         HStack(alignment: .top, spacing: 8) {
             ForEach(items) { item in
                 let resolution = resolutions[item.id]
-                ItemTile(item: item, url: url(of: item, resolution), isSelected: false,  // selection: Task 11
+                ItemTile(controller: controller, item: item, url: url(of: item, resolution),
+                         isSelected: false,  // selection: Task 11
                          isMissing: resolution == .missing,
                          onDiscard: { controller.pile.remove(id: item.id) })
             }

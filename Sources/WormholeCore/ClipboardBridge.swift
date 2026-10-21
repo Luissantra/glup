@@ -53,11 +53,22 @@ import os
     }
 
     /// Objeto para NSDraggingItem: NSURL (archivo o PNG) o NSString.
+    /// The image is a fresh temporary copy: the stored PNG is deleted when a successful drag-out removes the item.
     public static func pasteboardWriter(for item: PileItem, fileURL: URL?, store: PileStore) -> NSPasteboardWriting? {
         switch item.kind {
         case .text(let s): return s as NSString
         case .file: return fileURL.map { $0 as NSURL }
-        case .image(let name): return store.imagesDirectory.appendingPathComponent(name) as NSURL
+        case .image(let name):
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            let copy = folder.appendingPathComponent("Imagen.png")
+            do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try FileManager.default.copyItem(at: store.imagesDirectory.appendingPathComponent(name), to: copy)
+                return copy as NSURL
+            } catch {
+                log.error("Cannot copy image for drag: \(error.localizedDescription, privacy: .public)")
+                return nil
+            }
         }
     }
 }

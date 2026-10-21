@@ -1,5 +1,6 @@
 import AppKit
 import os
+import WormholeCore
 
 /// Detects drags started anywhere: a mouse drag after which the drag pasteboard changed is a drag session.
 @MainActor final class DragWatcher {
@@ -58,5 +59,92 @@ import os
         default:
             break
         }
+    }
+}
+
+/// Opens the pick row when the cursor rests on the notch for `dwell`, and closes it when the cursor leaves the capsule.
+@MainActor final class HoverWatcher {
+    static let dwell: TimeInterval = 0.15
+    private static let log = Logger(subsystem: "com.luissantra.Wormhole", category: "HoverWatcher")
+
+    private weak var controller: AppController?
+    private var monitors: [Any] = []
+    private var dwellTimer: Timer?
+    private var dwellScreen: Int?
+
+    init(controller: AppController) {
+        self.controller = controller
+        // Global: the cursor over other apps (dormant panels ignore the mouse). Local: over our open panel.
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved, handler: { [weak self] _ in
+            MainActor.assumeIsolated { self?.handle(NSEvent.mouseLocation) }
+        }) {
+            monitors.append(global)
+        } else {
+            Self.log.error("Cannot install global hover monitor")
+        }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved, handler: { [weak self] event in
+            MainActor.assumeIsolated { self?.handle(NSEvent.mouseLocation) }
+            return event
+        }) {
+            monitors.append(local)
+        } else {
+            Self.log.error("Cannot install local hover monitor")
+        }
+        Self.log.info("Installed \(self.monitors.count, privacy: .public) hover monitors")
+    }
+
+    isolated deinit {
+        dwellTimer?.invalidate()
+        monitors.forEach(NSEvent.removeMonitor)
+    }
+
+    /// Index of the screen whose hover zone contains `p`: its notch, plus the content wing on the right when the
+    /// pile is not empty.
+    static func zone(for p: CGPoint, screens: [ScreenInfo], pileIsEmpty: Bool) -> Int? {
+        guard let i = NotchGeometry.screenIndex(containing: p, in: screens) else { return nil }
+        var rect = NotchGeometry.notchRect(screens[i])
+        if !pileIsEmpty { rect.size.width += WormholeView.wingWidth }
+        return contains(rect, p) ? i : nil
+    }
+
+    /// Cocoa mouseLocation convention, as in `NotchGeometry.screenIndex`: the top row y == maxY is inside.
+    static func contains(_ r: CGRect, _ p: CGPoint) -> Bool {
+        p.x >= r.minX && p.x < r.maxX && p.y > r.minY && p.y <= r.maxY
+    }
+
+    /// Cursor position in global coordinates.
+    func handle(_ p: CGPoint) {
+        guard let controller else { return }
+        let screens = controller.screenInfos()
+        switch controller.state {
+        case .dormant:
+            guard let zone = Self.zone(for: p, screens: screens, pileIsEmpty: controller.pile.items.isEmpty) else {
+                return cancelDwell()
+            }
+            guard dwellTimer == nil || dwellScreen != zone else { return }
+            cancelDwell()
+            dwellScreen = zone
+            let timer = Timer(timeInterval: Self.dwell, repeats: false) { [weak self, weak controller] _ in
+                MainActor.assumeIsolated {
+                    self?.cancelDwell()
+                    controller?.send(.hoverDwelled, screen: zone)
+                }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            dwellTimer = timer
+        case .openPick:
+            cancelDwell()
+            if let i = controller.activeScreen, i < screens.count, !Self.contains(NotchGeometry.openRect(screens[i]), p) {
+                controller.send(.pointerLeft)
+            }
+        case .attentive, .openDrop, .draggingOut:
+            cancelDwell()
+        }
+    }
+
+    private func cancelDwell() {
+        dwellTimer?.invalidate()
+        dwellTimer = nil
+        dwellScreen = nil
     }
 }

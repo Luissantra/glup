@@ -86,4 +86,16 @@ import Testing
         #expect(urls?.map(\.path).contains(a.path) == true)
         pb.releaseGlobally()
     }
+
+    @Test func imageWriterIsATempCopy() throws {
+        let png = Data([0x89, 0x50, 0x4E, 0x47, 1, 2, 3])
+        let name = try store.saveImage(png)
+        let stored = store.imagesDirectory.appendingPathComponent(name)
+        let writer = ClipboardBridge.pasteboardWriter(for: PileItem(kind: .image(fileName: name)), fileURL: nil, store: store)
+        let url = try #require((writer as? NSURL) as URL?)
+        #expect(url != stored)
+        #expect(url.lastPathComponent == "Imagen.png")
+        #expect(try Data(contentsOf: url) == png)
+        try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+    }
 }

@@ -15,6 +15,7 @@ import WormholeCore
     @ObservationIgnored private var panels: [NotchPanel] = []
     @ObservationIgnored private var screenObserver: (any NSObjectProtocol)?
     @ObservationIgnored private var dragWatcher: DragWatcher?
+    @ObservationIgnored private var hoverWatcher: HoverWatcher?
     /// Polls the mouse button while a drag is in flight: global monitors may miss the mouse up of another app's drag.
     /// Runs in attentive and openDrop so it keeps going after the drag leaves the capsule.
     @ObservationIgnored private var dragEndPoll: Timer?
@@ -32,6 +33,7 @@ import WormholeCore
         }
         dragWatcher = DragWatcher(onBegan: { [weak self] in self?.send(.dragBegan) },
                                   onEnded: { [weak self] in self?.endDragIfAttentive() })
+        hoverWatcher = HoverWatcher(controller: self)
     }
 
     /// Adds the pasteboard's content to the pile; unsupported content pulses the reject animation instead.
@@ -46,14 +48,15 @@ import WormholeCore
         return true
     }
 
-    func send(_ event: WormholeEvent) {
+    /// `screen` names the screen to open on when leaving dormant; by default, the one under the cursor.
+    func send(_ event: WormholeEvent, screen: Int? = nil) {
         let old = state
         state = reduce(state, event)
         guard state != old else { return }
         let infos = screenInfos()
         // A drag opens where it is, even when it starts while the pick row is open on another screen.
         if old == .dormant || event == .dragBegan {
-            activeScreen = NotchGeometry.screenIndex(containing: NSEvent.mouseLocation, in: infos) ?? 0
+            activeScreen = screen ?? NotchGeometry.screenIndex(containing: NSEvent.mouseLocation, in: infos) ?? 0
         } else if state == .dormant {
             activeScreen = nil
         }

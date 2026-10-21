@@ -16,6 +16,7 @@ final class NotchPanel: NSPanel {
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
+        acceptsMouseMovedEvents = true  // lets HoverWatcher's local monitor see the cursor over the open capsule
         isReleasedWhenClosed = false
         let hosting = NSHostingView(rootView: WormholeView(controller: controller, screenIndex: screenIndex, info: info))
         hosting.sizingOptions = []  // the panel keeps openRect; the view never resizes the window
