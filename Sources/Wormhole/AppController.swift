@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import Observation
 import os
 import WormholeCore
@@ -11,6 +12,12 @@ import WormholeCore
     private(set) var activeScreen: Int?
     /// Incremented on every rejected drop or paste; the shake animation that observes it comes in Task 12.
     private(set) var rejectPulse = 0
+    /// Index in `pile.items` of the selected tile, 0 on every opening of the pick row; always within the pile.
+    var selection: Int {
+        get { min(storedSelection, max(pile.items.count - 1, 0)) }
+        set { storedSelection = max(0, newValue) }
+    }
+    private var storedSelection = 0
 
     @ObservationIgnored private var panels: [NotchPanel] = []
     @ObservationIgnored private var screenObserver: (any NSObjectProtocol)?
@@ -53,6 +60,10 @@ import WormholeCore
         let old = state
         state = reduce(state, event)
         guard state != old else { return }
+        if state == .openPick && old != .openPick {
+            selection = 0
+            hoverWatcher?.disarm()
+        }
         let infos = screenInfos()
         // A drag opens where it is, even when it starts while the pick row is open on another screen.
         if old == .dormant || event == .dragBegan {
@@ -82,6 +93,45 @@ import WormholeCore
             // Give the keyboard back: re-ordering drops key status; the panel is transparent and never moves.
             panels.forEach { if $0.isKeyWindow { $0.orderOut(nil); $0.orderFrontRegardless() } }
         }
+    }
+
+    /// Keyboard of the open pick row. Returns false for keys it does not handle.
+    func handlePickKey(_ keyCode: UInt16) -> Bool {
+        guard state == .openPick else { return false }
+        let items = pile.items
+        switch Int(keyCode) {
+        case kVK_LeftArrow: selection -= 1
+        case kVK_RightArrow: selection = min(selection + 1, items.count - 1)
+        case kVK_Return, kVK_ANSI_KeypadEnter:
+            guard selection < items.count else { return true }
+            if copyToGeneralPasteboard(items[selection]) {
+                pile.remove(id: items[selection].id)
+                send(.close)
+            } else {
+                rejectPulse += 1
+            }
+        case kVK_Delete:
+            if selection < items.count { pile.remove(id: items[selection].id) }
+        case kVK_Escape: send(.close)
+        default: return false
+        }
+        return true
+    }
+
+    /// Files are resolved fresh and written under their security scope; a missing file fails.
+    private func copyToGeneralPasteboard(_ item: PileItem) -> Bool {
+        var fileURL: URL?
+        if case .file(let bookmark, _) = item.kind {
+            switch FileReference.resolve(bookmark) {
+            case .ok(let url), .refreshed(let url, _): fileURL = url
+            case .missing:
+                Self.log.info("Cannot copy a missing file")
+                return false
+            }
+        }
+        let scoped = fileURL?.startAccessingSecurityScopedResource() ?? false
+        defer { if scoped { fileURL?.stopAccessingSecurityScopedResource() } }
+        return ClipboardBridge.write(item, fileURL: fileURL, to: .general, store: store)
     }
 
     /// Mouse up and the button poll end only a drag outside the capsule. Over it (openDrop) the drag session ends

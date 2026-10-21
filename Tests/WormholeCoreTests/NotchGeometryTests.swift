@@ -53,4 +53,12 @@ import Testing
         let b = ScreenInfo(frame: CGRect(x: 1512, y: 0, width: 2560, height: 1440), auxiliaryTopLeft: nil, auxiliaryTopRight: nil)
         #expect(NotchGeometry.screenIndex(containing: CGPoint(x: 1512, y: 500), in: [a, b]) == 1)
     }
+
+    @Test func containsIsHalfOpenLikeMouseLocation() {
+        let r = CGRect(x: 10, y: 20, width: 100, height: 50)
+        #expect(NotchGeometry.contains(r, CGPoint(x: 10, y: 70)))   // left edge and top row are inside
+        #expect(!NotchGeometry.contains(r, CGPoint(x: 110, y: 40))) // right edge is outside
+        #expect(!NotchGeometry.contains(r, CGPoint(x: 50, y: 20)))  // bottom edge is outside
+        #expect(!NotchGeometry.contains(r, CGPoint(x: 50, y: 70.5)))
+    }
 }

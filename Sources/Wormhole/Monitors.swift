@@ -71,19 +71,24 @@ import WormholeCore
     private var monitors: [Any] = []
     private var dwellTimer: Timer?
     private var dwellScreen: Int?
+    /// The pointer has been inside the open capsule since it opened; only then may leaving it close it, so a
+    /// hotkey opening with the cursor elsewhere survives the first mouse move.
+    private var armed = false
 
     init(controller: AppController) {
         self.controller = controller
         // Global: the cursor over other apps (dormant panels ignore the mouse). Local: over our open panel.
-        if let global = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved, handler: { [weak self] _ in
-            MainActor.assumeIsolated { self?.handle(NSEvent.mouseLocation) }
+        // Mouse drags move the cursor too: they close the pick row and cancel a dwell, but never start one.
+        let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] event in
+            MainActor.assumeIsolated { self?.handle(NSEvent.mouseLocation, dragging: event.type == .leftMouseDragged) }
         }) {
             monitors.append(global)
         } else {
             Self.log.error("Cannot install global hover monitor")
         }
-        if let local = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved, handler: { [weak self] event in
-            MainActor.assumeIsolated { self?.handle(NSEvent.mouseLocation) }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { [weak self] event in
+            MainActor.assumeIsolated { self?.handle(NSEvent.mouseLocation, dragging: event.type == .leftMouseDragged) }
             return event
         }) {
             monitors.append(local)
@@ -104,21 +109,19 @@ import WormholeCore
         guard let i = NotchGeometry.screenIndex(containing: p, in: screens) else { return nil }
         var rect = NotchGeometry.notchRect(screens[i])
         if !pileIsEmpty { rect.size.width += WormholeView.wingWidth }
-        return contains(rect, p) ? i : nil
+        return NotchGeometry.contains(rect, p) ? i : nil
     }
 
-    /// Cocoa mouseLocation convention, as in `NotchGeometry.screenIndex`: the top row y == maxY is inside.
-    static func contains(_ r: CGRect, _ p: CGPoint) -> Bool {
-        p.x >= r.minX && p.x < r.maxX && p.y > r.minY && p.y <= r.maxY
-    }
+    /// Called on every opening of the pick row.
+    func disarm() { armed = false }
 
-    /// Cursor position in global coordinates.
-    func handle(_ p: CGPoint) {
+    /// Cursor position in global coordinates; `dragging` while the left button is held.
+    func handle(_ p: CGPoint, dragging: Bool = false) {
         guard let controller else { return }
         let screens = controller.screenInfos()
         switch controller.state {
         case .dormant:
-            guard let zone = Self.zone(for: p, screens: screens, pileIsEmpty: controller.pile.items.isEmpty) else {
+            guard !dragging, let zone = Self.zone(for: p, screens: screens, pileIsEmpty: controller.pile.items.isEmpty) else {
                 return cancelDwell()
             }
             guard dwellTimer == nil || dwellScreen != zone else { return }
@@ -127,14 +130,20 @@ import WormholeCore
             let timer = Timer(timeInterval: Self.dwell, repeats: false) { [weak self, weak controller] _ in
                 MainActor.assumeIsolated {
                     self?.cancelDwell()
-                    controller?.send(.hoverDwelled, screen: zone)
+                    // The cursor may have left without a mouse event reaching us (e.g. a drag began meanwhile).
+                    guard let controller, Self.zone(for: NSEvent.mouseLocation, screens: controller.screenInfos(),
+                                                    pileIsEmpty: controller.pile.items.isEmpty) == zone else { return }
+                    controller.send(.hoverDwelled, screen: zone)
                 }
             }
             RunLoop.main.add(timer, forMode: .common)
             dwellTimer = timer
         case .openPick:
             cancelDwell()
-            if let i = controller.activeScreen, i < screens.count, !Self.contains(NotchGeometry.openRect(screens[i]), p) {
+            guard let i = controller.activeScreen, i < screens.count else { return }
+            if NotchGeometry.contains(NotchGeometry.openRect(screens[i]), p) {
+                armed = true
+            } else if armed {
                 controller.send(.pointerLeft)
             }
         case .attentive, .openDrop, .draggingOut:

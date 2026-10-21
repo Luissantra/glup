@@ -36,8 +36,12 @@ public enum NotchGeometry {
     }
 
     public static func screenIndex(containing p: CGPoint, in screens: [ScreenInfo]) -> Int? {
-        // Cocoa mouseLocation convention: x in [minX, maxX), y in (minY, maxY]. The top row (y == maxY, where the
-        // notch is) belongs to the screen, and a shared edge belongs to exactly one screen.
-        screens.firstIndex { p.x >= $0.frame.minX && p.x < $0.frame.maxX && p.y > $0.frame.minY && p.y <= $0.frame.maxY }
+        screens.firstIndex { contains($0.frame, p) }
+    }
+
+    /// Cocoa mouseLocation convention: x in [minX, maxX), y in (minY, maxY]. The top row (y == maxY, where the
+    /// notch is) is inside, and a shared edge belongs to exactly one rect.
+    public static func contains(_ r: CGRect, _ p: CGPoint) -> Bool {
+        p.x >= r.minX && p.x < r.maxX && p.y > r.minY && p.y <= r.maxY
     }
 }

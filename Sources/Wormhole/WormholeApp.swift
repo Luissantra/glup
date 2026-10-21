@@ -15,6 +15,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var controller: AppController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        controller = AppController()
+        let controller = AppController()
+        HotKey.register(controller)
+        self.controller = controller
     }
 }

@@ -36,6 +36,11 @@ final class NotchPanel: NSPanel {
         return true
     }
 
+    /// ← → Return ⌫ Esc while the pick row is open; anything else follows the normal path.
+    override func keyDown(with event: NSEvent) {
+        if controller?.handlePickKey(event.keyCode) != true { super.keyDown(with: event) }
+    }
+
     func layout(for state: WormholeState, info: ScreenInfo) {
         setFrame(NotchGeometry.openRect(info), display: false)
         ignoresMouseEvents = state == .dormant

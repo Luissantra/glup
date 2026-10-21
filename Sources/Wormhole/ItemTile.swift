@@ -112,6 +112,14 @@ final class DragOutSourceView: NSView, NSDraggingSource {
 
     override func mouseDown(with event: NSEvent) {
         gestureStarted = false
+        draggedID = nil  // self-heals if a previous session never reported endedAt
+    }
+
+    /// A click without a drag selects the tile.
+    override func mouseUp(with event: NSEvent) {
+        guard !gestureStarted, let controller, let item,
+              let index = controller.pile.items.firstIndex(where: { $0.id == item.id }) else { return }
+        controller.selection = index
     }
 
     override func mouseDragged(with event: NSEvent) {

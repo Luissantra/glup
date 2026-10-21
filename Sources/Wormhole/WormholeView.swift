@@ -79,10 +79,10 @@ struct WormholeView: View {
             Text("Suelta aquí").font(.caption).foregroundStyle(.white.opacity(0.4))
         }
         HStack(alignment: .top, spacing: 8) {
-            ForEach(items) { item in
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                 let resolution = resolutions[item.id]
                 ItemTile(controller: controller, item: item, url: url(of: item, resolution),
-                         isSelected: false,  // selection: Task 11
+                         isSelected: index == controller.selection,
                          isMissing: resolution == .missing,
                          onDiscard: { controller.pile.remove(id: item.id) })
             }
