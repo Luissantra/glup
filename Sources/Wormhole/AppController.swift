@@ -9,9 +9,12 @@ import WormholeCore
     private(set) var state: WormholeState = .dormant
     /// Index in `NSScreen.screens` where the wormhole is open.
     private(set) var activeScreen: Int?
+    /// Incremented on every rejected drop or paste; the shake animation that observes it comes in Task 12.
+    private(set) var rejectPulse = 0
 
     @ObservationIgnored private var panels: [NotchPanel] = []
     @ObservationIgnored private var screenObserver: (any NSObjectProtocol)?
+    @ObservationIgnored private var dragWatcher: DragWatcher?
     private static let log = Logger(subsystem: "com.luissantra.Wormhole", category: "AppController")
 
     init() {
@@ -24,6 +27,20 @@ import WormholeCore
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.rebuildPanels() }
         }
+        dragWatcher = DragWatcher(onBegan: { [weak self] in self?.send(.dragBegan) },
+                                  onEnded: { [weak self] in self?.send(.dragEnded) })
+    }
+
+    /// Adds the pasteboard's content to the pile; unsupported content pulses the reject animation instead.
+    func accept(_ pasteboard: NSPasteboard) -> Bool {
+        let items = ClipboardBridge.items(from: pasteboard, store: store)
+        guard !items.isEmpty else {
+            rejectPulse += 1
+            Self.log.info("Rejected unsupported pasteboard content")
+            return false
+        }
+        pile.add(items)
+        return true
     }
 
     func send(_ event: WormholeEvent) {
@@ -31,7 +48,8 @@ import WormholeCore
         state = reduce(state, event)
         guard state != old else { return }
         let infos = screenInfos()
-        if old == .dormant {
+        // A drag opens where it is, even when it starts while the pick row is open on another screen.
+        if old == .dormant || event == .dragBegan {
             activeScreen = NotchGeometry.screenIndex(containing: NSEvent.mouseLocation, in: infos) ?? 0
         } else if state == .dormant {
             activeScreen = nil

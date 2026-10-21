@@ -4,10 +4,13 @@ import WormholeCore
 
 /// Transparent panel covering `openRect` of one screen; the SwiftUI view draws the capsule inside, anchored to the notch.
 final class NotchPanel: NSPanel {
+    private weak var controller: AppController?
+
     init(screenIndex: Int, controller: AppController) {
         let info = controller.screenInfos()[screenIndex]
         super.init(contentRect: NotchGeometry.openRect(info), styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
+        self.controller = controller
         level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         isOpaque = false
@@ -21,6 +24,14 @@ final class NotchPanel: NSPanel {
     }
 
     override var canBecomeKey: Bool { true }
+
+    /// ⌘V while the pick row is open pastes the clipboard into the pile.
+    override func keyDown(with event: NSEvent) {
+        guard let controller, controller.state == .openPick,
+              event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+              event.charactersIgnoringModifiers == "v" else { return super.keyDown(with: event) }
+        _ = controller.accept(.general)
+    }
 
     func layout(for state: WormholeState, info: ScreenInfo) {
         setFrame(NotchGeometry.openRect(info), display: false)

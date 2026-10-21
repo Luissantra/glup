@@ -48,6 +48,9 @@ struct WormholeView: View {
         return UnevenRoundedRectangle(bottomLeadingRadius: 20, bottomTrailingRadius: 20)
             .fill(.black)
             .frame(width: size.width + wing, height: size.height)
+            .background {
+                if state == .attentive || state == .openDrop { DropTarget(controller: controller) }
+            }
             .overlay(alignment: .trailing) {
                 if wing > 0 { contentBadge(count: items.count) }
             }
