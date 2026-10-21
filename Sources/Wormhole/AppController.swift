@@ -22,10 +22,7 @@ import WormholeCore
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.send(.close)
-                self?.rebuildPanels()
-            }
+            MainActor.assumeIsolated { self?.rebuildPanels() }
         }
     }
 
@@ -45,7 +42,8 @@ import WormholeCore
         if state == .openPick, let i = activeScreen, i < panels.count {
             panels[i].makeKey()  // nonactivating panel: keyboard reaches us without activating the app
         } else if state == .dormant {
-            panels.forEach { if $0.isKeyWindow { $0.resignKey() } }
+            // Give the keyboard back: re-ordering drops key status; the panel is transparent and never moves.
+            panels.forEach { if $0.isKeyWindow { $0.orderOut(nil); $0.orderFrontRegardless() } }
         }
     }
 
@@ -53,7 +51,11 @@ import WormholeCore
         NSScreen.screens.map(Self.screenInfo)
     }
 
+    /// New panels start dormant (NotchPanel.init lays itself out for `.dormant`), so the state is forced to match;
+    /// a `.close` event would not leave `.draggingOut`.
     private func rebuildPanels() {
+        state = .dormant
+        activeScreen = nil
         panels.forEach { $0.close() }
         panels = NSScreen.screens.indices.map { NotchPanel(screenIndex: $0, controller: self) }
         panels.forEach { $0.orderFrontRegardless() }

@@ -41,4 +41,16 @@ import Testing
         let a = ScreenInfo(frame: CGRect(x: 0, y: 0, width: 1512, height: 982), auxiliaryTopLeft: nil, auxiliaryTopRight: nil)
         #expect(NotchGeometry.screenIndex(containing: CGPoint(x: 756, y: a.frame.maxY), in: [a]) == 0)
     }
+
+    @Test func stackedScreensTopEdgeBelongsToLowerScreen() {
+        let external = ScreenInfo(frame: CGRect(x: 0, y: 982, width: 2560, height: 1440), auxiliaryTopLeft: nil, auxiliaryTopRight: nil)
+        let builtIn = ScreenInfo(frame: CGRect(x: 0, y: 0, width: 1512, height: 982), auxiliaryTopLeft: nil, auxiliaryTopRight: nil)
+        #expect(NotchGeometry.screenIndex(containing: CGPoint(x: 700, y: 982), in: [external, builtIn]) == 1)
+    }
+
+    @Test func sideBySideSharedEdgeBelongsToRightScreen() {
+        let a = ScreenInfo(frame: CGRect(x: 0, y: 0, width: 1512, height: 982), auxiliaryTopLeft: nil, auxiliaryTopRight: nil)
+        let b = ScreenInfo(frame: CGRect(x: 1512, y: 0, width: 2560, height: 1440), auxiliaryTopLeft: nil, auxiliaryTopRight: nil)
+        #expect(NotchGeometry.screenIndex(containing: CGPoint(x: 1512, y: 500), in: [a, b]) == 1)
+    }
 }
