@@ -16,7 +16,6 @@ struct ItemTile: View {
     let isMissing: Bool
     let onDiscard: () -> Void
 
-    @State private var thumbnail: NSImage?
     @State private var isHovering = false
     /// Bumped when a drag of this tile starts, playing the emerge animation.
     @State private var emerges = 0
@@ -44,7 +43,7 @@ struct ItemTile: View {
                                 .foregroundStyle(.white.opacity(0.85), .black)
                         }
                         .buttonStyle(.plain)
-                        .offset(x: 6, y: -6)
+                        .padding(3)  // inside the tile: never over the notch band nor outside the hover area
                     }
                 }
             Text(isMissing ? "No encontrado" : item.displayName)
@@ -68,8 +67,9 @@ struct ItemTile: View {
         }
         .onHover { isHovering = $0 }
         .task(id: url) {
-            thumbnail = nil
-            if let url { thumbnail = await Self.thumbnail(for: url, scale: displayScale) }
+            guard let url, controller.thumbnails[item.id] == nil else { return }
+            let image = await Self.thumbnail(for: url, scale: displayScale)
+            if !Task.isCancelled { controller.thumbnails[item.id] = image }  // a removed item gets no entry back
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.displayName)
@@ -77,6 +77,9 @@ struct ItemTile: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityAction(named: "Descartar", onDiscard)
     }
+
+    /// Cached on the controller so a reopening shows it at once; none while the file cannot be resolved.
+    private var thumbnail: NSImage? { url == nil ? nil : controller.thumbnails[item.id] }
 
     @ViewBuilder private var preview: some View {
         if let thumbnail {

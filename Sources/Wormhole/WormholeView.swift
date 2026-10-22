@@ -8,7 +8,7 @@ struct WormholeView: View {
     let screenIndex: Int
     let info: ScreenInfo
 
-    /// File bookmarks resolved when the pick row opens, not per frame.
+    /// File bookmarks resolved when the pick row opens, not per frame; kept on close so a reopening starts from them.
     @State private var resolutions: [UUID: FileResolution] = [:]
     /// Image of the item being swallowed; removed on appear so its removal transition plays.
     @State private var swallowed: NSImage?
@@ -50,6 +50,7 @@ struct WormholeView: View {
                                                                    bottomTrailingRadius: Self.wingWidth / 2))
                     .offset(x: (notch.width + Self.wingWidth) / 2)
                     .opacity(state == .dormant ? 1 : 0)
+                    .accessibilityHidden(state != .dormant)
             }
         }
         // Reject: three ±6 pt cycles, or a fade dip with Reduce Motion. Both rest at t = 0 and t = 1.
@@ -62,10 +63,13 @@ struct WormholeView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onAppear { controller.openSettingsAction = { openSettings() } }
-        .animation(Self.spring, value: state)
-        .animation(Self.spring, value: items.count)
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : Self.spring, value: state)
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : Self.spring, value: items.count)
         .onChange(of: showsTiles ? items.map(\.id) : [], initial: true) { _, ids in
-            if ids.isEmpty { resolutions = [:] } else { resolveFiles() }
+            if !ids.isEmpty { resolveFiles() }
+        }
+        .onChange(of: items.map(\.id)) { _, ids in
+            controller.thumbnails = controller.thumbnails.filter { ids.contains($0.key) }
         }
         .onChange(of: Pulses(ids: items.map(\.id), reject: controller.rejectPulse,
                              draggingOut: state == .draggingOut, active: isActive)) { old, new in
@@ -113,7 +117,7 @@ struct WormholeView: View {
             .overlay(alignment: .trailing) {
                 // Kept in place and faded, so the count leaves with the wing instead of vanishing.
                 if !items.isEmpty && NotchGeometry.hasPhysicalNotch(info) {
-                    contentBadge(count: items.count).opacity(wing > 0 ? 1 : 0)
+                    contentBadge(count: items.count).opacity(wing > 0 ? 1 : 0).accessibilityHidden(wing == 0)
                 }
             }
             .offset(x: wing / 2)
@@ -217,7 +221,7 @@ struct WormholeView: View {
         .foregroundStyle(Self.foreground)
         .frame(width: Self.wingWidth, height: notch.height)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(count) elementos en Wormhole")
+        .accessibilityLabel(count == 1 ? "1 elemento en Wormhole" : "\(count) elementos en Wormhole")
     }
 
     private func url(of item: PileItem, _ resolution: FileResolution?) -> URL? {
