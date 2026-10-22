@@ -43,6 +43,14 @@ import WormholeCore
         hoverWatcher = HoverWatcher(controller: self)
     }
 
+    /// The one way to open Settings: an agent app must activate first so the window comes to front.
+    /// SwiftUI's `openSettings` only exists inside a view, so a view hands it over through `openSettingsAction`.
+    func openSettings() {
+        NSApp.activate()
+        openSettingsAction?()
+    }
+    @ObservationIgnored var openSettingsAction: (() -> Void)?
+
     /// Adds the pasteboard's content to the pile; unsupported content pulses the reject animation instead.
     func accept(_ pasteboard: NSPasteboard) -> Bool {
         let items = ClipboardBridge.items(from: pasteboard, store: store)

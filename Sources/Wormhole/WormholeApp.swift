@@ -6,8 +6,16 @@ import SwiftUI
 struct WormholeApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
+    @AppStorage("showMenuBarIcon") private var showMenuBarIcon = true
+
     var body: some Scene {
-        Settings { Text("Wormhole") }
+        MenuBarExtra(isInserted: $showMenuBarIcon) {
+            Button("Ajustes…") { appDelegate.controller?.openSettings() }
+            Button("Salir") { NSApp.terminate(nil) }
+        } label: {
+            Image(nsImage: MenuBarIcon.image())
+        }
+        Settings { SettingsView() }
     }
 }
 

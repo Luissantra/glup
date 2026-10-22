@@ -16,6 +16,7 @@ struct WormholeView: View {
     @State private var shakes = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.openSettings) private var openSettings
 
     private static let foreground = Color.white.opacity(0.85)
     private static let haloColor = Color(red: 0.45, green: 0.4, blue: 1.0).opacity(0.25)
@@ -60,6 +61,7 @@ struct WormholeView: View {
             LinearKeyframe(1.0, duration: 0.36)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .onAppear { controller.openSettingsAction = { openSettings() } }
         .animation(Self.spring, value: state)
         .animation(Self.spring, value: items.count)
         .onChange(of: showsTiles ? items.map(\.id) : [], initial: true) { _, ids in
@@ -115,6 +117,13 @@ struct WormholeView: View {
                 }
             }
             .offset(x: wing / 2)
+            .contextMenu {
+                // Dormant with no content has nothing to right-click on: the capsule is just the notch.
+                if state != .dormant || wing > 0 {
+                    Button("Ajustes…") { controller.openSettings() }
+                    Button("Salir") { NSApp.terminate(nil) }
+                }
+            }
             .overlay {
                 ZStack {
                     switch state {
