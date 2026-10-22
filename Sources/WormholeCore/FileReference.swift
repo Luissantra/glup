@@ -13,13 +13,20 @@ public enum FileReference {
 
     public static func resolve(_ bookmark: Data) -> FileResolution {
         var stale = false
-        guard let url = try? URL(resolvingBookmarkData: bookmark, options: .withSecurityScope, relativeTo: nil, bookmarkDataIsStale: &stale) else {
+        // Never mounts a network or external volume just to resolve: an unmounted volume reads as missing.
+        guard let url = try? URL(resolvingBookmarkData: bookmark, options: [.withSecurityScope, .withoutMounting],
+                                 relativeTo: nil, bookmarkDataIsStale: &stale) else {
             return .missing
         }
         let path = url.path
         guard FileManager.default.fileExists(atPath: path),
               !url.pathComponents.contains(".Trash") else { return .missing }
-        if stale, let fresh = try? self.bookmark(for: url) { return .refreshed(url, fresh) }
+        if stale {
+            // Re-bookmarking a security-scoped file needs its scope open.
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            if let fresh = try? self.bookmark(for: url) { return .refreshed(url, fresh) }
+        }
         return .ok(url)
     }
 }
