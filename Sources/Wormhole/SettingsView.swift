@@ -6,6 +6,7 @@ struct SettingsView: View {
     @AppStorage("showMenuBarIcon") private var showMenuBarIcon = true
     @State private var launchAtLogin = false
     @State private var launchError: String?
+    @State private var launchStatus: SMAppService.Status = .notRegistered
 
     var body: some View {
         Form {
@@ -13,24 +14,43 @@ struct SettingsView: View {
             Toggle("Mostrar en la barra de menús", isOn: $showMenuBarIcon)
             VStack(alignment: .leading, spacing: 2) {
                 Toggle("Abrir al iniciar sesión", isOn: $launchAtLogin)
-                if let launchError {
-                    Text(launchError).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                if let note = launchError ?? (needsApproval ? "Requiere aprobación en Ajustes del Sistema" : nil) {
+                    Text(note).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
         }
         .formStyle(.grouped)
         .frame(width: 420)
         .fixedSize(horizontal: false, vertical: true)
-        .onAppear { launchAtLogin = SMAppService.mainApp.status == .enabled }
+        .onAppear {
+            NSApp.activate()  // an agent app's window opens behind the front app otherwise
+            launchError = nil
+            refreshLaunchStatus()
+        }
         .onChange(of: launchAtLogin) { _, enabled in
-            guard enabled != (SMAppService.mainApp.status == .enabled) else { return }
+            let status = SMAppService.mainApp.status
             do {
-                if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+                if enabled {
+                    // Waiting for approval counts as on: the user already asked for it.
+                    guard status != .enabled && status != .requiresApproval else { return }
+                    try SMAppService.mainApp.register()
+                } else {
+                    guard status != .notRegistered else { return }
+                    try SMAppService.mainApp.unregister()
+                }
                 launchError = nil
             } catch {
                 launchError = error.localizedDescription
-                launchAtLogin = !enabled
             }
+            refreshLaunchStatus()
+            if needsApproval { SMAppService.openSystemSettingsLoginItems() }
         }
+    }
+
+    private var needsApproval: Bool { launchStatus == .requiresApproval }
+
+    private func refreshLaunchStatus() {
+        launchStatus = SMAppService.mainApp.status
+        launchAtLogin = launchStatus == .enabled || launchStatus == .requiresApproval
     }
 }

@@ -10,7 +10,7 @@ struct WormholeApp: App {
 
     var body: some Scene {
         MenuBarExtra(isInserted: $showMenuBarIcon) {
-            Button("Ajustes…") { appDelegate.controller?.openSettings() }
+            SettingsLink { Text("Ajustes…") }  // SettingsView activates the app so the window comes to front
             Button("Salir") { NSApp.terminate(nil) }
         } label: {
             Image(nsImage: MenuBarIcon.image())
