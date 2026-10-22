@@ -26,12 +26,17 @@ import WormholeCore
     /// Polls the mouse button while a drag is in flight: global monitors may miss the mouse up of another app's drag.
     /// Runs in attentive and openDrop so it keeps going after the drag leaves the capsule.
     @ObservationIgnored private var dragEndPoll: Timer?
+    /// When the poll first saw the left button up while in openDrop; nil while it is held.
+    @ObservationIgnored private var buttonUpSince: Date?
+    /// Thumbnails by item id, kept across openings so tiles never blink to placeholders; pruned as items leave.
+    var thumbnails: [UUID: NSImage] = [:]
     private static let log = Logger(subsystem: "com.luissantra.Wormhole", category: "AppController")
 
     init() {
         store = PileStore.appDefault()
-        store.pruneOrphanImages(keeping: store.load())
-        pile = Pile(items: store.load(), store: store)
+        let items = store.load()
+        store.pruneOrphanImages(keeping: items)
+        pile = Pile(items: items, store: store)
         rebuildPanels()
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
@@ -47,7 +52,8 @@ import WormholeCore
     /// SwiftUI's `openSettings` only exists inside a view, so a view hands it over through `openSettingsAction`.
     func openSettings() {
         NSApp.activate()
-        openSettingsAction?()
+        guard let openSettingsAction else { return Self.log.warning("No openSettings action captured yet") }
+        openSettingsAction()
     }
     @ObservationIgnored var openSettingsAction: (() -> Void)?
 
@@ -59,7 +65,10 @@ import WormholeCore
             Self.log.info("Rejected unsupported pasteboard content")
             return false
         }
+        // Keeps the highlight on the same item when new ones land in front of it while the row is open.
+        let selectedID = pile.items.indices.contains(selection) ? pile.items[selection].id : nil
         pile.add(items)
+        selection = pile.items.firstIndex { $0.id == selectedID } ?? 0
         return true
     }
 
@@ -82,24 +91,53 @@ import WormholeCore
         let dragging = state == .attentive || state == .openDrop
         if dragging, dragEndPoll == nil {
             let timer = Timer(timeInterval: 0.15, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    if NSEvent.pressedMouseButtons & 1 == 0 { self?.endDragIfAttentive() }
-                }
+                MainActor.assumeIsolated { self?.pollDrag() }
             }
             RunLoop.main.add(timer, forMode: .common)
             dragEndPoll = timer
+            buttonUpSince = nil
         } else if !dragging {
             dragEndPoll?.invalidate()
             dragEndPoll = nil
         }
-        for (i, panel) in panels.enumerated() where i < infos.count {
-            panel.layout(for: i == activeScreen ? state : .dormant, info: infos[i])
-        }
-        if state == .openPick, let i = activeScreen, i < panels.count {
+        layoutPanels(infos)
+        // Only the hotkey takes the keyboard: a hover opening must not steal it from the app being typed in.
+        // A hover-opened row becomes key on its first click instead.
+        if state == .openPick, event == .hotKey, let i = activeScreen, i < panels.count {
             panels[i].makeKey()  // nonactivating panel: keyboard reaches us without activating the app
         } else if state == .dormant {
             // Give the keyboard back: re-ordering drops key status; the panel is transparent and never moves.
             panels.forEach { if $0.isKeyWindow { $0.orderOut(nil); $0.orderFrontRegardless() } }
+        }
+    }
+
+    private func layoutPanels(_ infos: [ScreenInfo]) {
+        for (i, panel) in panels.enumerated() where i < infos.count {
+            panel.layout(for: i == activeScreen ? state : .dormant, info: infos[i])
+        }
+    }
+
+    /// Every 0.15 s while a drag is in flight: follows the cursor to another screen while attentive, ends the drag
+    /// once the button is up outside the capsule, and is the safety net for an openDrop whose drag session never ended.
+    private func pollDrag() {
+        guard NSEvent.pressedMouseButtons & 1 == 0 else {
+            buttonUpSince = nil
+            let infos = screenInfos()
+            if state == .attentive, let i = NotchGeometry.screenIndex(containing: NSEvent.mouseLocation, in: infos),
+               i != activeScreen {
+                activeScreen = i
+                layoutPanels(infos)
+            }
+            return
+        }
+        endDragIfAttentive()
+        guard state == .openDrop else { return }
+        let since = buttonUpSince ?? .now
+        buttonUpSince = since
+        // Long enough for a late drop to land first (see endDragIfAttentive).
+        if Date.now.timeIntervalSince(since) > 1.5 {
+            Self.log.info("Ending an openDrop whose drag session never ended")
+            send(.dragEnded)
         }
     }
 
@@ -183,3 +221,4 @@ import WormholeCore
                           auxiliaryTopRight: global(screen.auxiliaryTopRightArea))
     }
 }
+

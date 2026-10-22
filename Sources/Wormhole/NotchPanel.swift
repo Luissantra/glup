@@ -24,15 +24,27 @@ final class NotchPanel: NSPanel {
         layout(for: .dormant, info: info)
     }
 
-    override var canBecomeKey: Bool { true }
+    /// Only the open pick row takes the keyboard; otherwise app activation (e.g. at launch) would make a dormant
+    /// panel key and swallow the user's typing.
+    override var canBecomeKey: Bool { controller?.state == .openPick }
+
+    /// Clicking elsewhere closes a pick row that holds the keyboard.
+    override func resignKey() {
+        super.resignKey()
+        if controller?.state == .openPick { controller?.send(.close) }
+    }
 
     /// ⌘V while the pick row is open pastes the clipboard into the pile. Handled as a key equivalent so the app's
-    /// Edit menu cannot take it first.
+    /// Edit menu cannot take it first. ⌘Q ⌘W ⌘, are swallowed: the user meant the app they were in, not Wormhole.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        guard let controller, controller.state == .openPick,
-              event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command,
-              event.charactersIgnoringModifiers == "v" else { return super.performKeyEquivalent(with: event) }
-        _ = controller.accept(.general)
+        guard let controller, controller.state == .openPick, isKeyWindow,
+              event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command
+        else { return super.performKeyEquivalent(with: event) }
+        switch event.charactersIgnoringModifiers {
+        case "v": _ = controller.accept(.general)
+        case "q", "w", ",": break
+        default: return super.performKeyEquivalent(with: event)
+        }
         return true
     }
 
