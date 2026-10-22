@@ -56,4 +56,22 @@ struct PileStoreTests {
         #expect(fm.fileExists(atPath: store.imagesDirectory.appendingPathComponent(kept).path))
         #expect(!fm.fileExists(atPath: store.imagesDirectory.appendingPathComponent(orphan).path))
     }
+
+    @Test func imageURLRejectsTraversal() {
+        let dir = makeDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = PileStore(directory: dir)
+        for name in ["", ".", "..", "../x.png", "a/b.png"] { #expect(store.imageURL(named: name) == nil) }
+        #expect(store.imageURL(named: "x.png") == store.imagesDirectory.appendingPathComponent("x.png"))
+    }
+
+    @Test func deleteImageDotDotKeepsStore() {
+        let dir = makeDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = PileStore(directory: dir)
+        store.save([])
+        store.deleteImage(named: "..")
+        #expect(FileManager.default.fileExists(atPath: store.imagesDirectory.path))
+        #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("pile.json").path))
+    }
 }

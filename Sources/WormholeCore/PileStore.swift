@@ -48,9 +48,17 @@ public final class PileStore: PileStoring, Sendable {
         return name
     }
 
+    /// URL of a stored image; nil for any name that is not a plain file name (path traversal from a tampered pile.json).
+    public func imageURL(named name: String) -> URL? {
+        guard name == (name as NSString).lastPathComponent, !["", ".", ".."].contains(name) else { return nil }
+        return imagesDirectory.appendingPathComponent(name)
+    }
+
     public func deleteImage(named name: String) {
-        // lastPathComponent guards against path traversal from a tampered pile.json.
-        let url = imagesDirectory.appendingPathComponent((name as NSString).lastPathComponent)
+        guard let url = imageURL(named: name) else {
+            Self.log.error("Refusing to delete invalid image name")
+            return
+        }
         do {
             try FileManager.default.removeItem(at: url)
         } catch {

@@ -46,7 +46,7 @@ import os
             pb.clearContents()
             return pb.writeObjects([fileURL as NSURL])
         case .image(let name):
-            guard let image = NSImage(contentsOf: store.imagesDirectory.appendingPathComponent(name)) else { return false }
+            guard let url = store.imageURL(named: name), let image = NSImage(contentsOf: url) else { return false }
             pb.clearContents()
             return pb.writeObjects([image])
         }
@@ -59,11 +59,12 @@ import os
         case .text(let s): return s as NSString
         case .file: return fileURL.map { $0 as NSURL }
         case .image(let name):
+            guard let source = store.imageURL(named: name) else { return nil }
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
             let copy = folder.appendingPathComponent("Imagen.png")
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                try FileManager.default.copyItem(at: store.imagesDirectory.appendingPathComponent(name), to: copy)
+                try FileManager.default.copyItem(at: source, to: copy)
                 return copy as NSURL
             } catch {
                 log.error("Cannot copy image for drag: \(error.localizedDescription, privacy: .public)")

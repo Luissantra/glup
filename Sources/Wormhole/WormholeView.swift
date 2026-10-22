@@ -223,8 +223,7 @@ struct WormholeView: View {
     private func url(of item: PileItem, _ resolution: FileResolution?) -> URL? {
         switch (item.kind, resolution) {
         case (.file, .ok(let url)?), (.file, .refreshed(let url, _)?): url
-        case (.image(let name), _):
-            controller.store.imagesDirectory.appendingPathComponent((name as NSString).lastPathComponent)
+        case (.image(let name), _): controller.store.imageURL(named: name)
         default: nil
         }
     }
