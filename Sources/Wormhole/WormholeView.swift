@@ -23,6 +23,11 @@ struct WormholeView: View {
     private static let spring = Animation.spring(duration: 0.35, bounce: 0.2)
     /// Width of the black wing (or pill, on virtual screens) holding the content dot and count.
     static let wingWidth: CGFloat = 28
+    /// While attentive the drag destination reaches this far below the screen top and this far past each side of
+    /// the capsule, so a flung file opens the hole before the cursor hits the top edge, where macOS opens Mission
+    /// Control instead. Stays inside the panel (openSize).
+    private static let catchHeight: CGFloat = 80
+    private static let catchMargin: CGFloat = 20
 
     /// What the one-shot animations react to; `active` tells which screen the change happened on.
     private struct Pulses: Equatable {
@@ -111,8 +116,12 @@ struct WormholeView: View {
         return UnevenRoundedRectangle(bottomLeadingRadius: 20, bottomTrailingRadius: 20)
             .fill(.black)
             .frame(width: size.width, height: size.height)
-            .background {
-                if state == .attentive || state == .openDrop { DropTarget(controller: controller) }
+            .background(alignment: .top) {
+                if state == .attentive || state == .openDrop {
+                    DropTarget(controller: controller)
+                        .frame(width: state == .attentive ? size.width + 2 * Self.catchMargin : size.width,
+                               height: state == .attentive ? Self.catchHeight : size.height)
+                }
             }
             .overlay(alignment: .trailing) {
                 // Kept in place and faded, so the count leaves with the wing instead of vanishing.

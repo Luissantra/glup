@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Drag destination covering the capsule while a drag is in flight.
+/// Drag destination while a drag is in flight: the open capsule, or a larger catch area around the attentive one.
 final class DropTargetView: NSView {
     private weak var controller: AppController?
 
@@ -10,6 +10,10 @@ final class DropTargetView: NSView {
         super.init(frame: .zero)
         // .color is not supported content: registered only so such drags open the capsule and get rejected.
         registerForDraggedTypes([.fileURL, .URL, .png, .tiff, .string, .color])
+        // The window server lets drags through fully transparent pixels of a window; a nearly invisible fill keeps
+        // the catch area around the attentive capsule a destination.
+        wantsLayer = true
+        layer?.backgroundColor = NSColor.black.withAlphaComponent(0.01).cgColor
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { nil }
