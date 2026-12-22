@@ -34,9 +34,7 @@ import WormholeCore
 
     init() {
         store = PileStore.appDefault()
-        let items = store.load()
-        store.pruneOrphanImages(keeping: items)
-        pile = Pile(items: items, store: store)
+        pile = Pile(items: store.load(), store: store)
         rebuildPanels()
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
@@ -57,12 +55,23 @@ import WormholeCore
     }
     @ObservationIgnored var openSettingsAction: (() -> Void)?
 
+    /// Like `accept`, plus promised files, which land in the pile once their source app has written them.
+    func acceptDrop(_ pasteboard: NSPasteboard) -> Bool {
+        let promised = ClipboardBridge.receivePromises(from: pasteboard, store: store) { [weak self] item in
+            _ = self?.add(item.map { [$0] } ?? [])
+        }
+        return promised || accept(pasteboard)
+    }
+
     /// Adds the pasteboard's content to the pile; unsupported content pulses the reject animation instead.
     func accept(_ pasteboard: NSPasteboard) -> Bool {
-        let items = ClipboardBridge.items(from: pasteboard, store: store)
+        add(ClipboardBridge.items(from: pasteboard, store: store))
+    }
+
+    private func add(_ items: [PileItem]) -> Bool {
         guard !items.isEmpty else {
             rejectPulse += 1
-            Self.log.info("Rejected unsupported pasteboard content")
+            Self.log.info("Rejected content: unsupported or not received")
             return false
         }
         // Keeps the highlight on the same item when new ones land in front of it while the row is open.

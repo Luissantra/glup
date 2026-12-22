@@ -17,3 +17,7 @@
 - [ ] Arrastre que empieza en una pantalla y acaba en el notch de la otra.
 - [x] Reinicio de la app sin recompilar: la pila se conserva.
 - [x] Pasar el cursor por el notch mientras escribes no roba el teclado.
+- [ ] Un adjunto arrastrado desde Mail entra en la pila y sale hacia el Finder.
+- [ ] Una foto arrastrada desde Fotos entra en la pila y sale hacia el Finder.
+- [ ] Una imagen arrastrada desde Safari entra como imagen, no como su dirección.
+- [ ] Texto copiado de Word o Excel entra con ⌘V como texto, no como imagen.

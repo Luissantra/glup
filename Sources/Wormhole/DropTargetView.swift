@@ -9,7 +9,8 @@ final class DropTargetView: NSView {
         self.controller = controller
         super.init(frame: .zero)
         // .color is not supported content: registered only so such drags open the capsule and get rejected.
-        registerForDraggedTypes([.fileURL, .URL, .png, .tiff, .string, .color])
+        registerForDraggedTypes([.fileURL, .URL, .png, .tiff, .string, .color]
+            + NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) })
         // The window server lets drags through fully transparent pixels of a window; a nearly invisible fill keeps
         // the catch area around the attentive capsule a destination.
         wantsLayer = true
@@ -32,7 +33,7 @@ final class DropTargetView: NSView {
     }
 
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
-        guard let controller, controller.accept(sender.draggingPasteboard) else { return false }
+        guard let controller, controller.acceptDrop(sender.draggingPasteboard) else { return false }
         controller.send(.dragEnded)
         return true
     }

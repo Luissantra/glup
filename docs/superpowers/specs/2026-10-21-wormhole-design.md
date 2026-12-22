@@ -128,7 +128,7 @@ Soltar, pegar y sacar mutan `Pile`.
 | Bookmark caducado | Se recrea al resolverlo; si falla, se trata como roto. |
 | Volumen externo desconectado | Elemento atenuado; se recupera solo al reconectar. |
 | Tipo no soportado | Se rechaza con la animación de "escupir". |
-| JSON de la pila corrupto | Se arranca con la pila vacía y se registra en `os.Logger`; nunca se cuelga. |
+| JSON de la pila corrupto | Se arranca con la pila vacía, se aparta todo lo guardado en `Damaged-<id>/` para poder recuperarlo y se registra en `os.Logger`; nunca se cuelga. |
 | Cambio de pantallas con el agujero abierto | Se cierra y se recrean los paneles. |
 
 ## Pruebas

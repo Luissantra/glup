@@ -34,6 +34,26 @@ struct PileStoreTests {
         #expect(store.load().isEmpty)
     }
 
+    /// A launch loads and later saves: neither may destroy what an unreadable pile still referred to.
+    @Test func corruptJSONIsSetAsideWithItsImages() throws {
+        let dir = makeDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = PileStore(directory: dir)
+        let name = try store.saveImage(Data([7]))
+        try Data("{nope".utf8).write(to: dir.appendingPathComponent("pile.json"))
+
+        #expect(store.load().isEmpty)
+        store.save([])
+
+        let folders = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
+        let damaged = try #require(folders.first { $0.lastPathComponent.hasPrefix("Damaged-") })
+        #expect(try Data(contentsOf: damaged.appendingPathComponent("pile.json")) == Data("{nope".utf8))
+        #expect(try Data(contentsOf: damaged.appendingPathComponent("Images/\(name)")) == Data([7]))
+        // The store keeps working from a clean start.
+        let fresh = try store.saveImage(Data([8]))
+        #expect(FileManager.default.fileExists(atPath: store.imagesDirectory.appendingPathComponent(fresh).path))
+    }
+
     @Test func saveImageThenDelete() throws {
         let dir = makeDir()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -45,13 +65,14 @@ struct PileStoreTests {
         #expect(!FileManager.default.fileExists(atPath: url.path))
     }
 
-    @Test func pruneRemovesOrphans() throws {
+    @Test func loadRemovesOrphans() throws {
         let dir = makeDir()
         defer { try? FileManager.default.removeItem(at: dir) }
         let store = PileStore(directory: dir)
         let kept = try store.saveImage(Data([1]))
         let orphan = try store.saveImage(Data([2]))
-        store.pruneOrphanImages(keeping: [PileItem(kind: .image(fileName: kept))])
+        store.save([PileItem(kind: .image(fileName: kept))])
+        #expect(store.load().count == 1)
         let fm = FileManager.default
         #expect(fm.fileExists(atPath: store.imagesDirectory.appendingPathComponent(kept).path))
         #expect(!fm.fileExists(atPath: store.imagesDirectory.appendingPathComponent(orphan).path))

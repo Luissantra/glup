@@ -65,6 +65,37 @@ import Testing
         pb.releaseGlobally()
     }
 
+    /// Office apps put a PDF or bitmap rendering next to the copied text.
+    @Test func textWinsOverItsRendering() {
+        let view = NSView(frame: NSRect(x: 0, y: 0, width: 50, height: 20))
+        pb.clearContents()
+        pb.setString("hola", forType: .string)
+        pb.setData(view.dataWithPDF(inside: view.bounds), forType: .pdf)
+        #expect(ClipboardBridge.items(from: pb, store: store).map(\.kind) == [.text("hola")])
+        pb.releaseGlobally()
+    }
+
+    /// Browsers put the image's address, also as text, next to a dragged or copied image.
+    @Test func imageWinsOverItsAddress() {
+        let image = NSImage(size: NSSize(width: 10, height: 10), flipped: false) { rect in
+            NSColor.red.setFill(); rect.fill(); return true
+        }
+        pb.clearContents()
+        pb.setData(image.tiffRepresentation, forType: .tiff)
+        pb.setString("https://example.com/a.png", forType: .URL)
+        pb.setString("https://example.com/a.png", forType: .string)
+        let items = ClipboardBridge.items(from: pb, store: store)
+        guard case .image = items.first?.kind else { Issue.record("not an image"); return }
+        #expect(items.count == 1)
+        pb.releaseGlobally()
+    }
+
+    @Test func readsLinkWithoutTextAsText() {
+        pb.clearContents(); pb.setString("https://example.com/a?b=1", forType: .URL)
+        #expect(ClipboardBridge.items(from: pb, store: store).map(\.kind) == [.text("https://example.com/a?b=1")])
+        pb.releaseGlobally()
+    }
+
     @Test func unsupportedIsEmpty() {
         let type = NSPasteboard.PasteboardType("com.example.x")
         pb.clearContents(); pb.setData(Data("x".utf8), forType: type)
