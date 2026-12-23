@@ -3,38 +3,53 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wormhole: un agujero en el notch de tu Mac</title>
-<meta name="description" content="Suelta archivos, imágenes y texto en el notch y recógelos después. Para macOS 15 o posterior, con Apple Silicon.">
-<meta name="theme-color" content="#d9d2ff">
-<meta property="og:title" content="Wormhole: un agujero en el notch de tu Mac">
-<meta property="og:description" content="Esta página también tiene uno. La app está dentro: sácala.">
+<title>Wormhole: tu Mac tiene un agujero</title>
+<meta name="description" content="Un agujero en el notch de tu Mac. Sueltas archivos, imágenes o texto, cambias de app y los recoges cuando los necesitas.">
+<meta name="theme-color" content="#e8ebf1">
+<meta property="og:title" content="Wormhole: tu Mac tiene un agujero">
+<meta property="og:description" content="Tira algo, cruza el agujero y recógelo al otro lado.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_ES">
+<meta property="og:url" content="https://luissantra.github.io/wormhole/">
+<meta property="og:image" content="https://luissantra.github.io/wormhole/images/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Tu Mac tiene un agujero. Varios archivos sobre una malla que se hunde en el centro.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://luissantra.github.io/wormhole/">
 <link rel="icon" href="images/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Recursive:wght,CASL,MONO@300..1000,0..1,0..1&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,MONO@-15..0,300..1000,0..1,0..1&display=swap">
 <style>
 :root {
   --lilac: #a99aff; --mist: #d9d2ff; --violet: #5438db; --black: #000; --white: #fff;
+  --day: #e8ebf1; --ink: #17151f; --night: #1d1270;
   --halo: #f1edff; --s: 1; --pad: clamp(1.25rem, 3vw, 3rem);
 }
 * { box-sizing: border-box; margin: 0; }
-html { scroll-behavior: smooth; scroll-padding-top: 3rem; background: var(--lilac); }
+html { scroll-behavior: smooth; background: var(--day); }
 body { font: 420 1.0625rem/1.55 Recursive, system-ui, sans-serif; color: var(--black); overflow-x: clip; }
 a { color: inherit; text-underline-offset: .2em; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 :focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
-h1, h2 { font-variation-settings: "MONO" 1, "CASL" 0; font-weight: 900; letter-spacing: -.045em; text-wrap: balance;
-  transition: font-variation-settings .45s; }
+h1, h2 { font-variation-settings: "MONO" 1, "CASL" 0; font-weight: 900; letter-spacing: -.045em; text-wrap: balance; }
+.mono-ready :is(h1, h2) { word-spacing: -.22em; }  /* solo con Recursive: con otra letra, las palabras se pegarían */
 h2 { font-size: clamp(2.1rem, 5.2vw, 4.75rem); line-height: .98; }
-/* Las letras se ablandan mientras el agujero tira de algo. */
-.pulling h1 { font-variation-settings: "MONO" 1, "CASL" 1; }
+/* Cada letra se inclina, adelgaza y se deja caer hacia lo que llevas en la mano. Con ancho fijo, el texto no se recoloca. */
+.soft i { display: inline-block; font-style: normal; white-space: pre; }
+.soft .word { display: inline-block; position: relative; }
 p { max-width: 58ch; text-wrap: pretty; }
 code, kbd, output, .mono { font-family: Recursive, ui-monospace, monospace; font-variation-settings: "MONO" 1; }
 [hidden] { display: none !important; }
 
-/* Barra de menús */
-.bar { position: fixed; inset: 0 0 auto; z-index: 50; height: 32px; padding: 0 var(--pad); display: flex; justify-content: space-between;
-  background: var(--mist); font-size: .875rem; font-weight: 500; }
+/* Barra de menús: llega con su escritorio, se queda arriba con el agujero y, como la de macOS, toma el color de lo que tiene debajo. */
+.bar { position: sticky; top: 0; z-index: 50; height: 32px; margin-bottom: -32px; padding: 0 var(--pad); display: flex; justify-content: space-between;
+  background: var(--mist); font-size: .875rem; font-weight: 500; transition: background .3s, color .3s; }
+.bar[data-tone=night] { background: #33249a; color: #fff; }
+.bar[data-tone=violet] { background: #6a51e6; color: #fff; }
+.bar[data-tone=black] { background: #2a2350; color: #fff; }
+.bar [aria-current] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .3em; }
 .bar > * { display: flex; gap: 1.25rem; align-items: stretch; }
 .bar a, .bar time { display: flex; align-items: center; text-decoration: none; white-space: nowrap; }
 .bar a:hover { text-decoration: underline; }
@@ -42,9 +57,12 @@ code, kbd, output, .mono { font-family: Recursive, ui-monospace, monospace; font
 .bar .name { font-weight: 800; }
 .bar time { font-variant-numeric: tabular-nums; }
 
-/* El agujero: todo en puntos de la app, escalado con --s en pantallas estrechas. */
-#hole { position: fixed; z-index: 60; top: 0; left: 50%; width: 600px; height: 216px; margin-left: -300px;
+/* El agujero: todo en puntos de la app, escalado con --s en pantallas estrechas. Llega con su escritorio y se engancha arriba. */
+.mac { overflow-x: clip; }
+#hole { position: sticky; z-index: 60; top: 0; width: 600px; height: 0; margin-left: calc(50% - 300px);
   transform: scale(var(--s)); transform-origin: top; pointer-events: none; color: rgb(255 255 255 / .85); }
+#hole.out { position: fixed; }
+#hole.over[data-state=dormant] { visibility: hidden; }  /* sobre su propia ampliación sobra */
 #hole > svg { position: absolute; inset: 0; width: 600px; height: 216px; overflow: visible; }
 .halo { fill: none; stroke: var(--halo); stroke-width: 5; filter: blur(6px); }
 .rim { fill: none; stroke: var(--halo); stroke-width: 1; stroke-opacity: .7; }
@@ -84,21 +102,70 @@ code, kbd, output, .mono { font-family: Recursive, ui-monospace, monospace; font
 .obj.drag { position: fixed; z-index: 70; cursor: grabbing; }
 .obj.home { transition: left .35s, top .35s; }
 
-/* Portada */
-.hero { min-height: max(100svh, 600px); padding: 0 var(--pad) clamp(1.5rem, 4svh, 2.75rem); display: flex; flex-direction: column; justify-content: flex-end; }
-h1 { font-size: min(14.4vw, 23svh); line-height: .86; word-spacing: -.1em; margin-left: -.04em; padding-top: 41svh; }
-.lead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 1.5rem 3rem; margin-top: clamp(1.5rem, 4.5svh, 2.75rem); }
-.lead p { font-size: 1.1875rem; line-height: 1.45; max-width: 50ch; }
-.get { display: grid; gap: .6rem; font-size: .9375rem; }
+/* Tu Mac */
+#tumac { position: relative; background: var(--lilac); min-height: max(100svh, 640px); padding: 0 var(--pad) clamp(1.5rem, 4svh, 2.75rem); display: flex; flex-direction: column; justify-content: flex-end; }
+#tumac h2 { font-size: min(11.6vw, 21svh); line-height: .98; margin-left: -.04em; padding-top: 42svh; }
+.lead { font-size: 1.1875rem; line-height: 1.45; max-width: 50ch; margin-top: clamp(1.5rem, 4.5svh, 2.75rem); }
 /* El botón tiene la forma del notch. */
 .cta { display: inline-block; padding: 1rem 1.75rem 1.1rem; background: var(--black); color: var(--white); font-size: 1.1875rem; font-weight: 700;
-  text-decoration: none; text-align: center; border-radius: 0 0 20px 20px; transition: padding .25s cubic-bezier(.3, 1.8, .5, 1); }
-.cta:hover { padding-bottom: 1.5rem; }
+  text-decoration: none; text-align: center; border-radius: 0 0 20px 20px; transition: box-shadow .25s cubic-bezier(.3, 1.8, .5, 1); }
+.cta:hover { box-shadow: 0 .5rem 0 var(--black); }
 .cta:focus-visible { outline-color: var(--black); }
 
+/* ---------- El viaje: la escena se queda fija mientras bajas ---------- */
+.trip { height: 400vh; }
+.stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: var(--day); transition: color .3s; }
+.stage.night { color: #fff; background: var(--night); }
+#space { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.top { position: absolute; z-index: 40; inset: 0 0 auto; padding: 1.25rem var(--pad); display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+.top > * { display: flex; align-items: center; gap: 1.5rem; pointer-events: auto; }
+.top a { text-decoration: none; font-weight: 500; padding: .5rem 0; }
+.top a:hover { text-decoration: underline; }
+.top .name { gap: .6rem; font-size: 1.25rem; font-weight: 800; letter-spacing: -.03em; }
+.top img { width: 32px; height: 32px; }
+.say { position: absolute; z-index: 30; left: 0; right: 0; padding: 0 var(--pad); display: grid; justify-items: center; gap: 1.1rem; text-align: center; opacity: 0; pointer-events: none; }
+.say > * { pointer-events: auto; }
+.say[inert] > * { pointer-events: none; }
+.say.a::before, .say.b::before { content: ""; position: absolute; z-index: -1; inset: -3rem max(0px, 50% - 34rem); background: radial-gradient(closest-side, var(--veil) 55%, transparent); }
+.say.a { --veil: rgb(232 235 241 / .93); }
+.say.b { --veil: rgb(29 18 112 / .9); }
+.say.m { color: #fff; }
+.stage h1, .stage h2 { font-size: min(13vw, 7.25rem, 13.5svh); line-height: .92; }
+.say.b h2 { font-size: min(9.4vw, 5rem, 11svh); }
+.say p { max-width: 50ch; }
+.say h1 + p { margin-top: .6rem; }
+.say.a { top: clamp(5rem, 12svh, 8rem); }
+.say.m { top: 50%; translate: 0 -50%; }
+.say.b { bottom: clamp(2rem, 7svh, 5rem); }
+.needs { font-size: .9375rem; margin-top: -.35rem; }
+.hint { font-weight: 650; min-height: 1.55em; }
+
+.thing { position: absolute; z-index: 10; left: 0; top: 0; width: 120px; margin: -44px 0 0 -60px; display: grid; justify-items: center; gap: 6px; line-height: 1.15; font-size: .875rem; font-weight: 500;
+  text-decoration: none; text-align: center; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.thing svg, .thing img { width: 76px; height: 76px; object-fit: contain; display: block; pointer-events: none; filter: drop-shadow(0 6px 8px rgb(23 21 31 / .28)); }
+.thing b, .thing span { text-shadow: 0 0 3px var(--day), 0 0 3px var(--day), 0 0 6px var(--day), 0 0 6px var(--day); }
+.night .thing b, .night .thing span { text-shadow: 0 0 3px var(--night), 0 0 3px var(--night), 0 0 6px var(--night), 0 0 6px var(--night); }
+.thing b { max-width: 100%; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thing span { opacity: .85; font-variant-numeric: tabular-nums; }
+.thing:hover svg, .thing:hover img { translate: 0 -5px; }
+.thing svg, .thing img { transition: translate .2s; }
+.thing.held { cursor: grabbing; z-index: 35; }
+
+
+/* Agitar */
+#agitar { position: relative; min-height: max(100svh, 640px); padding: 7rem var(--pad) clamp(3rem, 9svh, 6rem); display: flex; flex-direction: column; justify-content: flex-end; background: var(--night); color: var(--white); }
+#agitar h2 { font-size: min(7.4vw, 15svh); }
+#agitar p { font-size: 1.1875rem; line-height: 1.45; max-width: 50ch; margin-top: 1.5rem; }
+#agitar #shook { font-weight: 750; margin-top: 1rem; min-height: 1.45em; }
+#well { position: fixed; z-index: 65; width: 160px; height: 160px; margin: -80px 0 0 -80px; pointer-events: none; }
+#wave { position: fixed; z-index: 65; aspect-ratio: 1 / .72; border: 2px solid var(--halo); border-radius: 50%; translate: -50% -50%; opacity: 0; pointer-events: none; }
+#trail { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: none; stroke: var(--lilac); stroke-linecap: round; stroke-linejoin: round; }
+#trail path { stroke-width: 3; }
+#trail path + path { stroke: #fff; stroke-width: 14; }
+
 /* Por dentro */
-.inside { background: var(--violet); color: var(--white); }
-#lab { display: block; width: 100%; height: clamp(300px, 36vw, 620px); touch-action: pan-y; cursor: crosshair; }
+.inside { background: var(--violet); color: var(--white); padding-top: 32px; }
+#lab { display: block; width: 100%; height: clamp(230px, 27vw, 480px); touch-action: pan-y; cursor: crosshair; }
 #lab .dots { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; }
 #lab .arms { fill: none; stroke: var(--lilac); stroke-width: .8; }
 #lab .ends { fill: none; stroke: var(--lilac); stroke-width: 5; stroke-linecap: round; }
@@ -129,88 +196,140 @@ kbd.on { background: var(--lilac); color: #000; box-shadow: none; transform: tra
 .perms .no { color: var(--lilac); }
 .cmd { display: block; margin-top: 1.25rem; font-size: .875rem; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 
-/* El icono de la app, a sangre, con el botón en el lugar de la gota. */
-.icon { position: relative; height: clamp(440px, 56vw, 860px); background: linear-gradient(#ae9cff, var(--violet)); }
-.icon svg { display: block; width: 100%; height: 60%; }
-.dot { --d: clamp(148px, 17vw, 240px); position: absolute; left: 50%; bottom: 3%; width: var(--d); height: var(--d); margin-left: calc(var(--d) / -2); border-radius: 50%;
-  display: grid; place-content: center; text-align: center; background: var(--white); color: #000; text-decoration: none; font-weight: 800;
-  font-size: clamp(1.125rem, 1.7vw, 1.5rem); line-height: 1.2; transition: transform .4s cubic-bezier(.3, 1.8, .5, 1); }
-.dot:hover { transform: translateY(-14px) scale(1.04, 1.1); }
+/* El icono de la app, a sangre: la gota se estira hacia el botón, y dentro del botón la descarga cae por el agujero. */
+.icon { position: relative; height: clamp(500px, 62vw, 940px); background: linear-gradient(#ae9cff, var(--violet)); overflow: clip; }
+.icon > svg { display: block; width: 100%; height: 56%; transform-origin: top; transition: transform .6s cubic-bezier(.3, 1.8, .5, 1); }
+.icon:has(.dot:is(:hover, :focus-visible)) > svg { transform: scaleY(1.09); }
+.dot { --d: clamp(190px, 20vw, 300px); position: absolute; left: 50%; bottom: 4%; width: var(--d); height: var(--d); margin-left: calc(var(--d) / -2); border-radius: 50%; overflow: hidden;
+  background: var(--white); color: #000; text-decoration: none; text-align: center; transition: transform .5s cubic-bezier(.3, 1.8, .5, 1); }
+.dot > * { position: absolute; left: 7%; top: 0; width: 86%; height: 86%; }
+.dot > b { inset: auto 0 15%; width: auto; height: auto; font-size: calc(var(--d) * .098); line-height: 1; font-weight: 900; font-variation-settings: "MONO" 1; letter-spacing: -.045em; }
+.dot path { fill: none; stroke: var(--violet); stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+.dot:is(:hover, :focus-visible) { transform: translateY(-10px) scale(1.03, 1.06); }
+.dot:is(:hover, :focus-visible) path { animation: fall 1s; }
+@keyframes fall { 0% { transform: none; animation-timing-function: ease-in; } 45% { transform: translateY(88px); } 45.1% { transform: translateY(-110px); animation-timing-function: cubic-bezier(.2, .9, .3, 1.2); } to { transform: none; } }
 .dot:focus-visible { outline-color: #fff; }
-.install { background: var(--violet); color: var(--white); padding-top: clamp(3rem, 7vw, 6rem); }
-.install { min-height: calc(100svh - 7rem); }
-.install ol { padding-left: 1.6rem; display: grid; gap: 1rem; align-content: start; }
-.install li::marker { font-weight: 800; }
+
+/* Instalar: cada paso ocurre dentro de su propio notch. */
+.light { max-width: none; background: var(--violet); color: var(--white); text-align: center; padding: 1.25rem var(--pad) 0; text-wrap: balance; }
+.install { background: var(--violet); color: var(--white); min-height: calc(100svh - 4.25rem); padding: 5.5rem 0 3rem; display: grid; align-content: center; gap: clamp(2.5rem, 5vw, 4.5rem); }
+.install .cols { padding-block: 0; align-items: end; }
+.steps { list-style: none; padding: 0 var(--pad); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.5rem clamp(1rem, 2vw, 2rem); counter-reset: step; }
+.steps li { counter-increment: step; display: grid; grid-template-columns: auto 1fr; gap: 1.25rem .9rem; align-content: start; line-height: 1.4; }
+.steps svg { grid-column: 1 / -1; width: 100%; display: block; background: #000; border-radius: 0 0 28px 28px; }
+.steps li::before { content: counter(step); order: 1; font-size: 3.75rem; line-height: .8; font-weight: 900; font-variation-settings: "MONO" 1; color: var(--mist); }
+.steps p { order: 2; }
+.steps text { font: 800 17px Recursive, system-ui, sans-serif; }
+.steps .anim { transform-box: fill-box; transform-origin: center; }
+/* Se cuentan solos una vez, uno detrás de otro. */
+.steps.ready .anim { animation: 1s calc(var(--i) * .8s) both paused; }
+.steps .play .anim { animation-play-state: running; }
+.steps .s1 { animation-name: into !important; }
+.steps .s2 { animation-name: pop !important; }
+.steps .s3 { animation-name: up !important; }
+.steps .s4 { animation-name: point !important; }
+.steps .s5 { animation-name: press !important; }
+@keyframes into { 0%, 15% { transform: translateX(-104px); } 75% { transform: translateX(6px); } to { transform: none; } }
+@keyframes pop { 0% { transform: scale(.6); opacity: 0; } 45% { transform: scale(1.05); opacity: 1; } to { transform: none; } }
+@keyframes up { 0%, 15% { transform: translateY(84px); } to { transform: none; } }
+@keyframes point { 0% { transform: translate(46px, 40px); } 60% { transform: none; } 72% { transform: scale(.88); } to { transform: none; } }
+@keyframes press { 0%, 62% { transform: none; fill: #fff; } 74% { transform: scale(.95); fill: var(--lilac); } to { transform: none; fill: #fff; } }
 footer { display: flex; flex-wrap: wrap; gap: .5rem 2rem; align-items: center; padding: 1rem var(--pad) 1.5rem; background: var(--violet); color: #fff; }
 footer .plain { margin-right: auto; }
 
-#void { position: fixed; z-index: -1; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1.5rem; padding: var(--pad); text-align: center; }
+#void { position: fixed; z-index: -1; inset: 0; background: var(--lilac); display: grid; place-content: center; justify-items: center; gap: 1.5rem; padding: var(--pad); text-align: center; }
 #say { position: fixed; z-index: 80; left: 50%; top: calc(140px * var(--s)); translate: -50% 0; width: max-content; max-width: calc(100vw - 2rem); padding: .7rem 1.2rem; border-radius: 14px;
   background: #000; color: #fff; box-shadow: 0 0 0 1px var(--halo); font-size: .9375rem; opacity: 0; transition: opacity .2s; pointer-events: none; }
 #say.on { opacity: 1; }
 
+@media (max-width: 1100px) { .bar .far { display: none; } }  /* no caben al lado del notch */
 @media (max-width: 900px) {
-  .bar .far { display: none; }
+  .top .far { display: none; }
   .cols { grid-template-columns: minmax(0, 1fr); }
+  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .steps.ready .anim { animation-delay: .2s; }
 }
 @media (max-width: 600px) {
-  h1 { font-size: 14.2vw; padding-top: 52svh; }
+  #tumac h2 { font-size: 13.4vw; padding-top: 52svh; }
   .bar { padding: 0 .5rem; font-size: .75rem; }
   .cta { display: block; }
-  .get { width: 100%; }
+  .steps { grid-template-columns: minmax(0, 1fr); }
+  .icon { height: 550px; }
+  #agitar { justify-content: flex-start; }
+  #agitar h2 { font-size: 10.4vw; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  *, *::before { transition-duration: .01ms !important; }
+  *, *::before { transition-duration: .01ms !important; animation: none !important; }
 }
 </style>
 </head>
 <body>
 
-<header class="bar">
-  <nav aria-label="Principal">
-    <a class="name" href="#inicio">Wormhole</a>
-    <a class="far" href="#dentro">Por dentro</a>
-    <a class="far" href="#teclado">Teclado</a>
-    <a class="far" href="#instalar">Instalar</a>
-  </nav>
-  <div><a data-get href="https://github.com/Luissantra/wormhole/releases/latest/download/Wormhole.dmg">Descargar</a><time class="far"></time></div>
-</header>
-
-<div id="hole">
-  <svg aria-hidden="true"><path class="halo"/><path class="fill" d="M200 0V12A20 20 0 0 0 220 32H380A20 20 0 0 0 400 12V0Z"/><path class="rim"/><path id="pour"/></svg>
-  <script>
-    // La página empieza dentro del agujero: negro hasta que el líquido se recoge en el notch.
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !location.hash)
-      document.querySelector('#pour').setAttribute('d', 'M-4000 0H4600V4000H-4000Z')
-  </script>
-  <button id="hit" aria-label="Abrir el agujero" aria-expanded="false" aria-controls="tray"></button>
-  <div id="badge" aria-hidden="true"></div>
-  <div id="tray" role="group" aria-label="Contenido del agujero"></div>
-</div>
-
 <div id="page">
   <main>
-    <section class="hero" id="inicio">
-      <h1>Tu Mac tiene un&nbsp;agujero.</h1>
-      <div class="lead">
-        <p>Wormhole convierte el notch en un sitio donde soltar archivos, imágenes y texto para recogerlos después. Esta página también lo tiene, ahí arriba. Arrástrale algo. La app está dentro: puedes sacarla tú.</p>
-        <div class="get">
+    <section class="trip" id="viaje">
+      <div class="stage">
+        <canvas id="space" aria-hidden="true"></canvas>
+        <header class="top">
+          <a class="name" href="#viaje"><img src="images/icon.png" alt="">Wormhole</a>
+          <nav aria-label="Principal"><a class="far" href="#tumac">Probar</a><a href="#instalar">Instalar</a></nav>
+        </header>
+        <div class="say a">
+          <h1 class="soft">Tu Mac tiene<br>un agujero.</h1>
+          <p>Está en el notch. Suelta ahí archivos, imágenes o texto y recógelos donde te hagan falta.</p>
           <a class="cta" data-get href="https://github.com/Luissantra/wormhole/releases/latest/download/Wormhole.dmg">Descargar para macOS</a>
-          <span>macOS 15 o posterior, con Apple Silicon</span>
+          <p class="needs">1,7 MB, para macOS 15 o posterior con Apple Silicon</p>
+          <p class="hint" role="status">Tira algo al agujero y baja a buscarlo.</p>
+        </div>
+        <div class="say m"><h2 class="soft">Mientras tanto,<br>cambia de app.</h2></div>
+        <div class="say b">
+          <h2 class="soft">Sigue ahí cuando vuelves.</h2>
+          <p id="found">Guarda tus últimas cinco cosas, o hasta veinte si lo prefieres, también si reinicias el Mac.</p>
         </div>
       </div>
     </section>
 
-    <section class="inside" id="dentro">
+    <div class="mac">
+    <div class="bar">
+      <nav aria-label="En esta página">
+        <a class="name" href="#viaje">Wormhole</a>
+        <a class="far" href="#agitar">Agitar</a>
+        <a class="far" href="#dentro">Por dentro</a>
+        <a class="far" href="#teclado">Teclado</a>
+        <a class="far" href="#instalar">Instalar</a>
+      </nav>
+      <time></time>
+    </div>
+    <div id="hole">
+      <svg aria-hidden="true"><path class="halo"/><path class="fill" d="M200 0V12A20 20 0 0 0 220 32H380A20 20 0 0 0 400 12V0Z"/><path class="rim"/></svg>
+      <button id="hit" aria-label="Abrir el agujero" aria-expanded="false" aria-controls="tray"></button>
+      <div id="badge" aria-hidden="true"></div>
+      <div id="tray" role="group" aria-label="Contenido del agujero"></div>
+    </div>
+
+    <section id="tumac" data-tone="day">
+      <h2 class="soft">Pruébalo<br>ahí arriba.</h2>
+      <p class="lead">El notch de esta página funciona como el de la app, y ya tiene <span id="inside">la app dentro</span>. Arrástrale algo más. Para sacarlo, deja el cursor encima o púlsalo.</p>
+    </section>
+
+    <section id="agitar" data-tone="night">
+      <svg id="trail" aria-hidden="true"><path/><path/></svg>
+      <h2 class="soft">¿Te pilla lejos?<br>Agítalo.</h2>
+      <p>Agita lo que lleves en la mano y se abre un agujero a su lado. Suéltalo dentro y aparece en el notch. Si lo agitas otra vez, se cierra.</p>
+      <p id="shook" role="status">Pruébalo con las fotos.</p>
+    </section>
+
+    <section class="inside" id="dentro" data-tone="violet">
       <svg id="lab" viewBox="0 0 600 216" preserveAspectRatio="xMidYMin slice" role="img" aria-label="La forma del notch ampliada, con los puntos que la dibujan. Se estira hacia el cursor.">
         <path class="halo"/><path class="fill"/><path class="rim"/><path class="arms"/><path class="ends"/><path class="dots"/>
       </svg>
       <div class="cols">
         <div>
           <h2>Todo es una sola curva</h2>
-          <p>En reposo coincide con el notch píxel a píxel. Si le acercas algo, le sale una gota por el punto más cercano. Al abrirse, se extiende hasta ser la cápsula que guarda tus cosas. Es siempre la misma forma, descrita con siete números.</p>
-          <p>Lo que mueves aquí es la geometría de la app, portada de Swift a JavaScript. En reposo no se redibuja nada.</p>
+          <p>En reposo coincide con el notch píxel a píxel. Si le acercas algo, le sale una gota por el punto más cercano. Al abrirse, se ensancha hasta ser la cápsula que guarda tus cosas. Siempre es la misma forma, descrita con ocho números.</p>
+          <p>Por eso se adapta a cada pantalla: en los MacBook Pro con Dynamic Island la gota rodea la isla, y en un monitor sin notch sale del borde superior.</p>
+          <p>También se adapta a ti: en Ajustes cambias el tamaño, las distancias a las que reacciona, el color, el atajo de teclado y el agujero que abres al agitar.</p>
         </div>
         <div class="dials">
           <output id="nums" aria-live="off"></output>
@@ -222,7 +341,7 @@ footer .plain { margin-right: auto; }
       </div>
     </section>
 
-    <section class="dark" id="teclado">
+    <section class="dark" id="teclado" data-tone="black">
       <div class="cols">
         <div>
           <h2>También va con&nbsp;teclado</h2>
@@ -257,24 +376,42 @@ footer .plain { margin-right: auto; }
 
     <section class="icon" aria-label="Descargar">
       <svg viewBox="0 0 1024 640" preserveAspectRatio="none" aria-hidden="true"><path d="M0 -2H1024V210C735 210 745 640 512 640S289 210 0 210Z"/></svg>
-      <a class="dot" data-get href="https://github.com/Luissantra/wormhole/releases/latest/download/Wormhole.dmg">Descargar<br>Wormhole</a>
+      <a class="dot" data-get aria-label="Descargar Wormhole para macOS" href="https://github.com/Luissantra/wormhole/releases/latest/download/Wormhole.dmg">
+        <canvas width="640" height="640" aria-hidden="true"></canvas>
+        <svg viewBox="0 0 160 160" aria-hidden="true"><clipPath id="mouth"><path d="M0-40H160V94H93A13 9.4 0 0 1 67 94H0Z"/></clipPath><g clip-path="url(#mouth)"><path d="M80 17V75M64 60 80 76 96 60"/></g></svg>
+        <b>Descargar</b>
+      </a>
     </section>
+    <p class="light">Nativa y hecha en Swift. Pesa menos que la foto del atardecer.</p>
 
-    <section class="install" id="instalar">
+    <section class="install" id="instalar" data-tone="violet">
       <div class="cols">
+        <h2>La primera vez, macOS te pedirá permiso</h2>
         <div>
-          <h2>La primera vez, macOS te pedirá permiso</h2>
-          <p>Wormhole no está notarizada por Apple, y por eso el sistema avisa de que no puede verificarla. Solo tienes que autorizarla una vez.</p>
-          <p>Después no la busques en el Dock: vive en el notch y en la barra de menús. Si tu pantalla no tiene notch, la gota sale del borde superior.</p>
+          <p>Wormhole no está notarizada por Apple, y por eso el sistema avisa de que no puede verificarla.</p>
+          <p>Después no la busques en el Dock: vive en el notch y en la barra de menús.</p>
         </div>
-        <ol>
-          <li>Abre <b>Wormhole.dmg</b> y arrastra Wormhole a Aplicaciones.</li>
-          <li>Abre Wormhole y cierra el aviso.</li>
-          <li>Ve a Ajustes del Sistema &gt; Privacidad y seguridad y baja hasta el aviso sobre Wormhole.</li>
-          <li>Pulsa <b>Abrir igualmente</b>.</li>
-        </ol>
       </div>
+      <ol class="steps" role="list">
+        <li style="--i:0">
+          <svg viewBox="0 0 240 160" aria-hidden="true"><rect x="22" y="26" width="196" height="110" rx="11" fill="#2a2350"/><path d="M36 38h.01M46 38h.01M56 38h.01" stroke="#8d7bf0" stroke-width="6" stroke-linecap="round"/><rect x="42" y="64" width="50" height="50" rx="12" fill="none" stroke="#8d7bf0" stroke-width="2" stroke-dasharray="4 5"/><path d="M104 89h24M120 81l8 8-8 8" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M140 66a6 6 0 0 1 6-6h16l7 8h29a6 6 0 0 1 6 6v38a6 6 0 0 1-6 6h-52a6 6 0 0 1-6-6Z" fill="#a99aff"/><image class="anim s1" href="images/icon.png" x="146" y="70" width="50" height="50"/></svg>
+          <p>Abre <b>Wormhole.dmg</b> y arrastra Wormhole a Aplicaciones.</p>
+        </li>
+        <li style="--i:1">
+          <svg viewBox="0 0 240 160" aria-hidden="true"><g class="anim s2"><rect x="62" y="20" width="116" height="122" rx="16" fill="#f1edff"/><image href="images/icon.png" x="101" y="29" width="38" height="38"/><path d="M84 76h72M94 86h52" stroke="#17151f" stroke-width="5" stroke-linecap="round"/><rect x="74" y="97" width="92" height="16" rx="6" fill="#5438db"/><path d="m116 101 8 8m0-8-8 8" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><rect x="74" y="118" width="92" height="16" rx="6" fill="#d3cbe8"/><path d="M115 123.500h10M116.500 124l.7 6.500h5.600l.7-6.500" fill="none" stroke="#6b6380" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
+          <p>Abre Wormhole y cierra el aviso, sin mover la app a la papelera.</p>
+        </li>
+        <li style="--i:2">
+          <svg viewBox="0 0 240 160" aria-hidden="true"><clipPath id="pane"><path d="M88 26h119a11 11 0 0 1 11 11v88a11 11 0 0 1-11 11H88Z"/></clipPath><rect x="22" y="26" width="196" height="110" rx="11" fill="#f1edff"/><path d="M33 26h55v110H33a11 11 0 0 1-11-11V37a11 11 0 0 1 11-11Z" fill="#cfc6ff"/><path d="M36 48h36M36 62h28M36 92h32M36 106h24M36 120h34" stroke="#8d7bf0" stroke-width="5" stroke-linecap="round"/><rect x="28" y="69" width="54" height="16" rx="5" fill="#5438db"/><path d="M36 77h30" stroke="#fff" stroke-width="5" stroke-linecap="round"/><g clip-path="url(#pane)"><g class="anim s3"><path d="M102 42h100M102 56h76M102 70h90" stroke="#c9c3dd" stroke-width="5" stroke-linecap="round"/><rect x="98" y="84" width="110" height="40" rx="9" fill="#fff" stroke="#5438db" stroke-width="2.500"/><image href="images/icon.png" x="104" y="91" width="26" height="26"/><path d="M138 99h26M138 109h18" stroke="#17151f" stroke-width="4.500" stroke-linecap="round"/><rect x="174" y="97" width="27" height="14" rx="5" fill="#5438db"/></g></g></svg>
+          <p>Ve a Ajustes del Sistema &gt; Privacidad y seguridad y baja hasta el aviso sobre Wormhole.</p>
+        </li>
+        <li style="--i:3">
+          <svg viewBox="0 0 240 160" aria-hidden="true"><rect class="anim s5" x="26" y="56" width="188" height="48" rx="13" fill="#fff"/><text x="120" y="86" text-anchor="middle">Abrir igualmente</text><path class="anim s4" d="M182 88v30l7-6.500 5 11.500 6-2.600-5-11.200 9.500-.8Z" fill="#000" stroke="#fff" stroke-width="2.500" stroke-linejoin="round"/></svg>
+          <p>Pulsa <b>Abrir igualmente</b>. Solo hace falta esta vez.</p>
+        </li>
+      </ol>
     </section>
+    </div>
   </main>
   <footer>
     <button class="plain" id="eat">Meter esta página en el agujero</button>
@@ -289,17 +426,17 @@ footer .plain { margin-right: auto; }
 </div>
 <div id="say" role="status"></div>
 
-<script>
+<script type="module">
 const $ = s => document.querySelector(s), root = document.documentElement
 const clamp = (v, a, b) => Math.min(Math.max(v, a), b), sleep = ms => new Promise(r => setTimeout(r, ms))
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // ---------- Geometría: port de Sources/WormholeCore/DropOutline.swift (siempre con notch) ----------
 const NOTCH = { w: 200, h: 32 }, PANEL = { w: 600, h: 216 }, CLEARANCE = 5, MARGIN = 14, FLARE = 12
-const KEYS = ['left', 'right', 'height', 'shoulder', 'tip', 'depth', 'spread']
+const KEYS = ['left', 'right', 'top', 'height', 'shoulder', 'tip', 'depth', 'spread']
 
 class Outline {
-  constructor(p) { Object.assign(this, { left: 0, right: 0, height: 0, shoulder: 0, tip: 0, depth: 0, spread: 40 }, p) }
+  constructor(p) { Object.assign(this, { left: 0, right: 0, top: 0, height: 0, shoulder: 0, tip: 0, depth: 0, spread: 40 }, p) }
 
   pulled(c, state) {
     const gap = this.gap(c)
@@ -419,7 +556,7 @@ const rest = (wing = 0) => new Outline({ left: -NOTCH.w / 2, right: NOTCH.w / 2 
 
 // ---------- Muelles: los de WormholeView.swift ----------
 const spring = (duration, damping) => ({ k: (2 * Math.PI / duration) ** 2, c: 4 * Math.PI * damping / duration })
-const SETTLE = spring(.38, .7), FOLLOW = spring(.2, .72), SNAP = spring(.16, .9)
+const SETTLE = spring(.38, .7), FOLLOW = spring(.2, .72), SNAP = spring(.16, .9), EMERGE = spring(.45, .9)
 
 class Liquid {
   constructor(outline, draw) { this.now = new Outline(outline); this.v = Object.fromEntries(KEYS.map(k => [k, 0])); this.draw = draw; this.goal = this.now }
@@ -452,6 +589,55 @@ const paint = (svg, o, d) => {
   halo.style.opacity = glow * .9; rim.style.opacity = glow
 }
 
+// ---------- Letras que se dejan atraer ----------
+for (const h of document.querySelectorAll('.soft')) {
+  h.setAttribute('aria-label', h.innerText.replace(/\s+/g, ' '))
+  for (const node of [...h.childNodes]) {
+    if (node.nodeType !== 3) continue
+    const words = node.textContent.trim().split(/( )/).map(w => {
+      if (w === ' ') return w
+      const el = Object.assign(document.createElement('span'), { className: 'word', ariaHidden: true })
+      el.append(...[...w].map(c => Object.assign(document.createElement('i'), { textContent: c })))
+      return el
+    })
+    node.replaceWith(...words)
+  }
+}
+document.fonts.load('900 1em Recursive').then(f => root.classList.toggle('mono-ready', f.length > 0), () => {})
+const letters = [...document.querySelectorAll('.soft i')].map(el => ({ el, word: el.parentElement, near: 0, x: 0, y: 0 }))
+let hand = null, pulling = false, lastPull = 0
+/// Lo que llevas en la mano está en (x, y) de la ventana; sin argumentos, ya no llevas nada.
+function carry(x, y) {
+  hand = x === undefined ? null : { x, y }
+  if (!pulling && !still) { pulling = true; lastPull = performance.now(); requestAnimationFrame(pull) }
+}
+/// Las letras persiguen su sitio fotograma a fotograma: coger, soltar y volver a coger nunca da un salto.
+function pull(now) {
+  const ease = 1 - Math.exp(-Math.min((now - lastPull) / 1000, .05) * (hand ? 16 : 9)), boxes = new Map()
+  lastPull = now
+  // Primero se mide todo y luego se escribe. La palabra no se mueve, así que sirve de referencia.
+  if (hand) for (const { word } of letters) if (!boxes.has(word)) boxes.set(word, word.closest('[inert]') ? null : word.getBoundingClientRect())
+  const goals = letters.map(({ el, word }) => {
+    const box = boxes.get(word)
+    if (!box) return [0, 0, 0]
+    const size = box.height, dx = hand.x - box.left - el.offsetLeft - el.offsetWidth / 2, dy = hand.y - box.top - size / 2, d = Math.hypot(dx, dy)
+    const near = clamp(1 - d / (size * 3.4), 0, 1) ** 2
+    return [near, dx / (d + 40) * size * .2 * near, dy / (d + 40) * size * .3 * near]
+  })
+  pulling = !!hand
+  letters.forEach((l, i) => {
+    const [near, x, y] = goals[i]
+    if (!l.near && !near) return
+    l.near += (near - l.near) * ease; l.x += (x - l.x) * ease; l.y += (y - l.y) * ease
+    if (!near && l.near < .002) { l.near = l.x = l.y = 0; return l.el.removeAttribute('style') }
+    pulling = true
+    // Hasta -12: más inclinada, Recursive cambia de golpe a sus letras cursivas.
+    l.el.style.fontVariationSettings = `"MONO" 1, "CASL" ${clamp(l.near * 1.6, 0, 1).toFixed(3)}, "slnt" ${(-12 * l.near).toFixed(2)}, "wght" ${(900 - 480 * l.near).toFixed(1)}`
+    l.el.style.translate = `${l.x.toFixed(2)}px ${l.y.toFixed(2)}px`
+  })
+  if (pulling) requestAnimationFrame(pull)
+}
+
 // ---------- Cosas ----------
 const picture = (a, b, c) => `<svg viewBox="0 0 76 76"><defs><linearGradient id="g${a}" x2="0" y2="1"><stop stop-color="#${a}"/><stop offset="1" stop-color="#${b}"/></linearGradient></defs><rect y="8" width="76" height="60" rx="3" fill="url(#g${a})"/><circle cx="54" cy="25" r="7" fill="#fff" opacity=".9"/><path d="M0 60 22 36 40 54 54 42 76 60V65a3 3 0 0 1-3 3H3a3 3 0 0 1-3-3Z" fill="#${c}"/></svg>`
 const html = s => () => Object.assign(document.createElement('div'), { className: 'face', innerHTML: s })
@@ -464,12 +650,16 @@ const group = (face, n) => () => {
 const page = '<svg viewBox="0 0 76 76"><path d="M14 4h34l14 14v54H14Z" fill="#fff"/><path d="M48 4v14h14Z" fill="#c9c3dd"/><path d="M22 30h32M22 38h32M22 46h20" stroke="#8a84a0" stroke-width="3"/><path d="M42 60h12" stroke="#5438db" stroke-width="5"/></svg>'
 const DMG = { kind: 'dmg', name: 'Wormhole.dmg', face: html('<img src="images/icon.png" alt="" draggable="false">') }
 const PAGE = { kind: 'page', name: 'Esta página', face: html('<svg viewBox="0 0 76 76"><rect y="10" width="76" height="56" rx="5" fill="#a99aff"/><path d="M26 10h24v4a5 5 0 0 1-5 5H31a5 5 0 0 1-5-5Z"/><path d="M7 38h52M7 48h42" stroke="#000" stroke-width="7"/></svg>') }
+/// Las de `bytes` están también en el viaje, con su sitio a este lado: [distancia, ángulo], y otro para móvil.
+const sunset = picture('ffb070', 'c8385a', '8b2a4c'), beach = picture('66c5ff', '2b56b8', '1d3f86')
+const sticky = '<svg viewBox="0 0 76 76"><path d="M8 8h60v44L52 68H8Z" fill="#ffd23f"/><path d="M68 52H52v16Z" fill="#d9a400"/><path d="M17 22h42M17 32h42M17 42h26" stroke="#6b5200" stroke-width="3.5"/></svg>'
 const things = [
-  { name: 'atardecer.png', face: html(picture('ffb070', 'c8385a', '8b2a4c')), at: [14, 21], small: [18, 20] },
-  { name: 'Texto', kind: 'text', text: 'Pilas, leche y pan para el sábado', face: note('Pilas, leche y pan para el sábado'), at: [31, 32], small: [50, 27] },
-  { name: '3 fotos', n: 3, face: group(html(picture('66c5ff', '2b56b8', '1d3f86')), 3), at: [69, 30], small: [82, 20] },
-  { name: 'factura.pdf', face: html(page), at: [84, 17], small: [27, 42] },
-  { name: 'Un color', kind: 'color', face: html('<svg viewBox="0 0 76 76"><circle cx="38" cy="38" r="26" fill="#ff5c38" stroke="#fff" stroke-width="4"/></svg>'), at: [93, 35], small: [74, 41] },
+  { name: 'atardecer.png', face: html(sunset), at: [14, 21], small: [18, 20], bytes: 4.2e6, near: [4.6, 1.12], nearSmall: [5, .42] },
+  { name: 'factura.pdf', face: html(page), at: [84, 17], small: [19, 41], bytes: 86e3, near: [4.9, -1.05], nearSmall: [4.8, -.46] },
+  { name: 'playa.png', face: html(beach), at: [66, 33], small: [50, 42], bytes: 11.8e6, near: [7, -1.62], nearSmall: [4.2, -1.9] },
+  { name: 'Texto', kind: 'text', text: 'Pilas, leche y pan para el sábado', face: html(sticky), at: [32, 31], small: [82, 41], bytes: 1e3, near: [6.6, 1.72], nearSmall: [4.2, 1.9] },
+  { name: '3 fotos', n: 3, face: group(html(beach), 3), host: '#agitar', at: [85, 60], small: [50, 78] },
+  { name: 'Un color', kind: 'color', face: html('<svg viewBox="0 0 76 76"><circle cx="38" cy="38" r="26" fill="#ff5c38" stroke="#fff" stroke-width="4"/></svg>'), at: [93, 35], small: [50, 27] },
 ]
 
 // ---------- Estado: el de WormholeState.swift ----------
@@ -477,7 +667,7 @@ let pile = [DMG], state = 'dormant', spread = false, cursor = null, gesture = nu
 const hole = $('#hole'), tray = $('#tray'), hit = $('#hit'), svg = $('#hole > svg')
 let scale = 1
 const fit = () => { scale = Math.min(1, innerWidth / 412); root.style.setProperty('--s', scale) }
-const inHole = e => ({ x: (e.clientX - root.clientWidth / 2) / scale, y: e.clientY / scale })
+const inHole = e => ({ x: (e.clientX - root.clientWidth / 2) / scale, y: (e.clientY - hole.getBoundingClientRect().top) / scale })
 const dormant = () => rest(pile.length ? 28 : 0)
 const isOpen = () => state === 'openPick' || state === 'draggingOut'
 
@@ -486,7 +676,7 @@ const drop = new Liquid(dormant(), o => { paint(svg, o, o.path().d) })
 function aimAt() {
   const body = still ? (state === 'dormant' || state === 'attentive' ? dormant() : OPEN) : spread && isOpen() ? OPEN : state === 'dormant' ? dormant() : rest()
   if (still) return drop.to(body)
-  if (gesture) return drop.to(body.at(gesture.tip, gesture.depth, gesture.spread), SNAP)
+  if (gesture) return drop.to(body.at(gesture.tip, gesture.depth, gesture.spread), gesture.slow ? EMERGE : SNAP)
   const to = !cursor ? body : state === 'dormant' ? body.leaning(cursor) : body.pulled(cursor, state)
   if (to === body) return drop.to(body.at(restTip, 0, 40), SETTLE)
   restTip = to.tip
@@ -494,9 +684,11 @@ function aimAt() {
 }
 function set(next) {
   if (state === next) return
-  state = next
+  state = hole.dataset.state = next
   if (!isOpen()) spread = false
-  root.classList.toggle('pulling', state === 'attentive' || state === 'openDrop')
+  const dragging = ['attentive', 'openDrop', 'overHole'].includes(state)
+  if (!dragging) closeWell('dismissed')
+  root.classList.toggle('pulling', dragging)
   hole.classList.toggle('spread', spread)
   hit.setAttribute('aria-expanded', isOpen())
   aimAt()
@@ -510,7 +702,7 @@ async function play(steps) {
 const halt = () => { run++; gesture = null }
 
 async function openHole() {
-  if (state !== 'dormant') return
+  if (state !== 'dormant' || away) return
   halt(); fill(); set('openPick')
   const id = run + 1
   if (!still) await play(step => step({ tip: 0, depth: 46, spread: 44 }, 90))
@@ -551,12 +743,12 @@ function use(item, byKey) {
   if (item.kind === 'dmg') { closeHole(); return get.click() }
   if (item.kind === 'page') return spitPage()
   if (!byKey) return
-  navigator.clipboard?.writeText(item.text ?? item.name).then(() => say(`Copiado: ${item.name}`), () => say('El navegador no deja copiar aquí'))
+  navigator.clipboard?.writeText(item.text ?? item.name).then(() => { take(item); put(item); say(`Copiado: ${item.name}`) }, () => say('El navegador no deja copiar aquí'))
   closeHole()
 }
-function take(item) { pile = pile.filter(i => i !== item); fill() }
+function take(item) { pile = pile.filter(i => i !== item); space.place(item, 1); fill() }
 
-const get = $('.hero [data-get]')
+const get = $('[data-get]')
 document.querySelectorAll('[data-get]').forEach(a => a.addEventListener('click', () => {
   say('Descargando Wormhole.dmg')
   if (!$('#page').hidden) $('#instalar').scrollIntoView()
@@ -570,24 +762,39 @@ function say(text) {
 
 let taught = false
 function keep(item, at, faces = []) {
-  pile.push(item)
+  const via = state === 'overHole' ? well : null, before = pile.length
+  pile.unshift(item); space.place(item, -1)
   if (pile.length > 5) {
-    const out = pile.find(i => i !== DMG && i !== PAGE)
+    const out = pile.findLast(i => i !== DMG && i !== PAGE)
     take(out); put(out)
     say(`Caben cinco cosas: ha salido ${out.name}`)
   } else {
     say(`Guardado: ${item.name}.${taught ? '' : ' Pasa por el notch para recuperarlo.'}`); taught = true
   }
   fill()
+  closeWell('swallowed', faces.length)
   if (still) { set('dormant'); return aimAt() }
-  const from = dormant().pulled(at, 'openDrop'), depth = from.depth + 20
+  const from = dormant().pulled(at, 'openDrop'), depth = from.depth + 20, top = hole.getBoundingClientRect().top
   faces.forEach((f, i) => {
-    f.style.cssText = `position:fixed;z-index:59;left:${at.x * scale + root.clientWidth / 2 - 38}px;top:${at.y * scale - 38}px;width:76px;height:76px;pointer-events:none`
+    const x = at.x * scale + root.clientWidth / 2, y = at.y * scale + top
+    f.style.cssText = `position:fixed;z-index:${via ? 66 : 59};left:${x - 38}px;top:${y - 38}px;width:76px;height:76px;pointer-events:none`
+    if (faces.length > 1) { f.classList.remove('group'); f.querySelector('.count')?.remove() }  // cae cada cosa, no el grupo
     document.body.append(f)
-    f.animate([{ transform: 'scale(.85)' }, { transform: `translate(${-at.x * scale * 2 / 3}px, ${(12 - at.y) * scale}px) rotate(25deg) scale(.1)`, opacity: 0 }],
-      { duration: 220, delay: 40 + 80 * i, easing: 'ease-in', fill: 'both' }).onfinish = () => f.remove()
+    const [frames, timing] = via ? [falling(via.x - x, via.y + 14 - y), { duration: 500, delay: 80 * i }]
+      : [[{ transform: 'scale(.85)' }, { transform: `translate(${-at.x * scale * 2 / 3}px, ${(12 - at.y) * scale}px) rotate(25deg) scale(.1)`, opacity: 0 }], { duration: 220, delay: 40 + 80 * i, easing: 'ease-in' }]
+    f.animate(frames, { ...timing, fill: 'both' }).onfinish = () => f.remove()
   })
   halt(); set('dormant')
+  const bump = () => $('#badge').animate([{ scale: 1 }, { scale: 1.35, offset: .3 }, { scale: 1 }], 420)
+  if (via) {  // entra por un agujero y sale por el otro: una gota va hasta el contador, que no sube hasta que llega
+    $('#badge').textContent = before || ''
+    return play(async step => {
+      await step(null, 700)
+      await step({ tip: 0, depth: 20, spread: 38, slow: true }, 380)
+      await step({ tip: NOTCH.w / 2 - 12, depth: 13, spread: 28, slow: true }, 300)
+      if ($('#badge').textContent === String(before || '')) { $('#badge').textContent = pile.length || ''; bump() }
+    })
+  }
   play(async step => {
     await step({ tip: from.tip, depth, spread: 62 }, 130)
     for (let i = 1; i < faces.length; i++) {
@@ -595,12 +802,13 @@ function keep(item, at, faces = []) {
       await step({ tip: from.tip, depth: depth * .9, spread: 58 }, 40)
     }
     await step(null, 240)
-    $('#badge').animate([{ scale: 1 }, { scale: 1.35, offset: .3 }, { scale: 1 }], 420)
+    bump()
     await step({ tip: NOTCH.w / 2, depth: 9, spread: 24 }, 110)
   })
 }
 function reject(at) {
   say('Un color no entra: solo archivos, imágenes y texto')
+  if (state === 'overHole') { closeWell('rejected'); return set('dormant') }
   const from = dormant().pulled(at, 'openDrop')
   halt(); set('dormant')
   if (still) return
@@ -623,15 +831,96 @@ function put(item, x, y) {
     if (item.kind === 'color') return reject({ x: 0, y: 60 })
     el.remove(); keep(item, { x: 0, y: 60 }, [item.face()]); hit.focus({ preventScroll: true })
   }
-  $('#page').append(el)
+  $(item.host ?? '#tumac').append(el)
   return el
 }
 
-/// Qué ve el agujero de un arrastre que pasa por `p`.
-function near(p) {
-  cursor = p
+/// Port de ShakeDetector.swift: tres vueltas atrás seguidas, en cualquier dirección. Cierto una vez por sacudida.
+let shake = null
+function shaken(p) {
+  const now = performance.now(), far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
+  if (!shake) { shake = { anchor: p, far: p, turns: 0, last: 0 }; return false }
+  const s = shake
+  if (far(p, s.anchor) > far(s.far, s.anchor)) { s.far = p; return false }
+  if ((p.x - s.far.x) * (s.anchor.x - s.far.x) + (p.y - s.far.y) * (s.anchor.y - s.far.y) <= 0 || far(p, s.far) < 40) return false
+  s.anchor = s.far; s.far = p; s.turns = now - s.last > 350 ? 1 : s.turns + 1; s.last = now
+  return s.turns === 3
+}
+
+// ---------- El agujero que abre una sacudida: HolePanel.swift ----------
+let well = null
+/// Al lado del cursor y hacia el notch, sin salirse de la ventana. Se queda quieto, para poder apuntar.
+function openWell({ clientX: x, clientY: y }) {
+  const el = Object.assign(document.createElement('canvas'), { id: 'well', width: 320, height: 320, ariaHidden: true })
+  const me = well = { el, x: clamp(x + (x > innerWidth / 2 ? -130 : 130), 80, innerWidth - 80), y: clamp(y - 50, 160, Math.max(innerHeight - 80, 160)), near: 0 }
+  el.style.left = me.x + 'px'; el.style.top = me.y + 'px'
+  document.body.append(el)
+  const glow = getComputedStyle(root).getPropertyValue('--halo'), context = el.getContext('2d')
+  if (still) mesh(context, 0, .7, glow)
+  else {
+    el.animate([{ scale: .01 }, { scale: 1 }], { duration: 400, easing: 'cubic-bezier(.3, 1.6, .5, 1)' })
+    const turn = now => { if (el.isConnected) { 
+      const fell = me.ended ? Math.max(now - me.ended, 0) / 1000 : 0, near = .9 + .18 * me.near
+      mesh(context, now / 1000 + 3 * fell * fell, near + (1.08 - near) * Math.min(fell / .2, 1), glow); requestAnimationFrame(turn)
+     } }
+    requestAnimationFrame(turn)
+  }
+  el.animate([{ opacity: 0 }, { opacity: 1 }], 150)
+  $('#shook').textContent = 'Suéltalo dentro del agujero.'
+}
+/// Da vueltas alrededor de la garganta, a `dx`, `dy` de donde se suelta, cada vez más cerca y más pequeño.
+function falling(dx, dy) {
+  return Array.from({ length: 31 }, (_, i) => {
+    const near = (i / 30) ** 2, radius = Math.hypot(dx, dy) * (1 - near) + 16 * Math.sin(Math.PI * near), a = Math.atan2(-dy, -dx) + near * 2.4 * Math.PI
+    const x = dx + radius * Math.cos(a), y = dy + radius * Math.sin(a) * (1 - .28 * near), size = .7 * (1 - .95 * near)
+    return { transform: `translate(${x}px, ${y}px) rotate(${near * 260}deg) scale(${size * (1 - .3 * near)}, ${size})`, opacity: 1 - Math.max(near - .85, 0) / .15 }
+  })
+}
+function closeWell(ending, things = 0) {
+  if (!well) return
+  const me = well, { el } = me, gone = { scale: still ? 1 : .01, opacity: 0 }
+  well = null
+  $('#shook').textContent = ending === 'swallowed' ? 'Ya está en el notch.' : 'Pruébalo con las fotos.'
+  if (ending === 'rejected' && !still) el.animate(Array.from({ length: 19 }, (_, i) => ({ translate: `${6 * Math.sin(i / 18 * 6 * Math.PI)}px 0` })), 360)
+  if (ending === 'swallowed' && !still) {  // traga cuando llega lo último y se cierra con una onda
+    const end = things ? 500 + 80 * (things - 1) : 100
+    me.ended = performance.now()
+    el.animate([{ scale: 1 }, { scale: 1.12, offset: .4, easing: 'ease-in' }, gone], { duration: 300, delay: end - 80, fill: 'forwards' }).onfinish = () => el.remove()
+    const wave = Object.assign(document.createElement('div'), { id: 'wave' })
+    wave.style.left = me.x + 'px'; wave.style.top = me.y + 14 + 'px'
+    document.body.append(wave)
+    wave.animate([{ width: '13px', opacity: 1 }, { width: '123px', opacity: 0 }], { duration: 450, delay: end + 120, easing: 'ease-out' }).onfinish = () => wave.remove()
+    return
+  }
+  el.animate([{ scale: 1, opacity: 1 }, gone], { duration: 180, delay: ending === 'rejected' ? 360 : 0, easing: 'ease-in', fill: 'forwards' }).onfinish = () => el.remove()
+}
+/// La misma malla en embudo del viaje, vista desde arriba en ángulo.
+function mesh(c, time, scale, glow, shade = true) {
+  const b = 13, edge = 58, fade = l => (1 - l / edge) ** .8
+  const point = (l, a) => { const r = Math.hypot(b, l); return [r * Math.cos(a), r * Math.sin(a) * .72 - .44 * b * Math.asinh(l / b) + 14] }
+  const ring = l => { c.beginPath(); for (let i = 0; i < 60; i++) c.lineTo(...point(l, i / 30 * Math.PI)); c.closePath() }
+  const k = c.canvas.width / 160
+  c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, 160, 160); c.translate(80, 80); c.scale(scale, scale)
+  // Más oscuro hacia la garganta, para que las líneas se lean sobre cualquier fondo.
+  if (shade) for (let i = 0; i < 30; i++) { const u = i / 30; ring(edge * (1 - u)); c.fillStyle = `rgb(29 18 112 / ${.02 + .16 * u * u})`; c.fill() }
+  c.strokeStyle = glow; c.lineWidth = 1
+  for (let step = 0; step < 8; step++) {
+    c.beginPath()
+    for (let i = 0; i < 24; i++) { const a = i / 12 * Math.PI + time * .25; c.moveTo(...point(edge * step / 8, a)); c.lineTo(...point(edge * (step + 1) / 8, a)) }
+    c.globalAlpha = fade(edge * step / 8) * .85; c.stroke()
+  }
+  for (let i = 0; i < 6; i++) { const u = 1 - (time * .7 + i) / 6 % 1; ring(edge * u); c.globalAlpha = fade(edge * u) * Math.min(1, u * 8); c.stroke() }
+  c.globalAlpha = 1; ring(0); c.fillStyle = '#000'; c.fill(); c.lineWidth = 1.5; c.stroke()
+}
+
+/// Qué ven los agujeros de un arrastre que pasa por ahí.
+function near(e) {
+  const p = cursor = inHole(e)
+  if (shaken(p)) { if (well) closeWell('dismissed'); else if (state === 'attentive') openWell(e) }
+  const dx = well ? e.clientX - well.x : 0, dy = well ? e.clientY - well.y : 0
+  if (well) well.near = 1 - clamp((Math.hypot(dx, dy) - 30) / 140, 0, 1)
   const inside = state === 'openDrop' ? Math.abs(p.x) < 192 && p.y < 120 : Math.abs(p.x) < NOTCH.w / 2 + 24 && p.y < 80
-  const next = inside ? 'openDrop' : 'attentive'
+  const next = inside ? 'openDrop' : well && Math.max(Math.abs(dx), Math.abs(dy)) < 70 ? 'overHole' : 'attentive'
   if (next !== state) { halt(); set(next) } else aimAt()
 }
 
@@ -639,7 +928,7 @@ function drag(e, item, source) {
   if (e.button || !e.isPrimary) return
   const fromPile = source.classList.contains('tile'), x0 = e.clientX, y0 = e.clientY, home = [source.style.left, source.style.top]
   let el = null, dx = 0, dy = 0, freed = false
-  source.dragged = false
+  source.dragged = false; shake = null; demo = null
   const move = e => {
     if (!el) {
       if (Math.hypot(e.clientX - x0, e.clientY - y0) < 4) return
@@ -654,8 +943,9 @@ function drag(e, item, source) {
       el.classList.remove('home'); el.classList.add('drag')
     }
     el.style.left = e.clientX + dx + 'px'; el.style.top = e.clientY + dy + 'px'
+    carry(e.clientX, e.clientY)
     const p = inHole(e)
-    if (!fromPile) return near(p)
+    if (!fromPile) { near(e); if (el.closest('#agitar')) trace(e.clientX, e.clientY); return }
     if (OPEN.letsGo(p)) {
       cursor = null
       if (!freed) {  // el borde se aferra, se estrecha y suelta
@@ -667,11 +957,12 @@ function drag(e, item, source) {
   }
   const end = e => {
     removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end)
+    carry()
     if (!el) return
     const p = inHole(e), cancelled = e.type === 'pointercancel'
     el.classList.remove('drag')
     const land = () => {
-      const r = $('#page').getBoundingClientRect()
+      const r = el.parentElement.getBoundingClientRect()
       el.style.left = (e.clientX + dx - r.left) / r.width * 100 + '%'; el.style.top = e.clientY + dy - r.top + 'px'
     }
     if (fromPile) {
@@ -684,7 +975,7 @@ function drag(e, item, source) {
       if (out && item === PAGE) spitPage()
       return
     }
-    const inside = state === 'openDrop' && !cancelled
+    const inside = (state === 'openDrop' || state === 'overHole') && !cancelled
     if (inside && item.kind !== 'color') {
       el.remove(); keep(item, p, Array.from({ length: item.n ?? 1 }, item.face))
     } else if (inside) {
@@ -695,24 +986,65 @@ function drag(e, item, source) {
   addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end)
 }
 
+// ---------- Agitar: el rastro y un ejemplo la primera vez ----------
+let trail = [], tracing = false
+/// Deja ver lo que mira el detector: el recorrido y cada cambio de sentido.
+function trace(x, y) {
+  const box = $('#agitar').getBoundingClientRect(), turns = shake?.turns ?? 0, before = trail.at(-1)
+  trail.push({ x: x - box.left, y: y - box.top, t: performance.now(), turns, turned: !!before && turns !== before.turns })
+  if (!tracing) { tracing = true; requestAnimationFrame(fade) }
+}
+function fade(now) {
+  trail = trail.filter(p => now - p.t < 650)
+  const at = p => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`, [line, turns] = $('#trail').children
+  line.setAttribute('d', trail.length > 1 ? 'M' + trail.map(at).join('L') : '')
+  turns.setAttribute('d', trail.filter(p => p.turned).map(p => `M${at(p)}h.01`).join(''))
+  tracing = trail.length > 0
+  if (tracing) requestAnimationFrame(fade)
+}
+let demo = null
+/// Las fotos se agitan solas, se abre el agujero y vuelven a su sitio. Soltarlas te toca a ti.
+function showShake() {
+  const el = $('#agitar .obj')
+  if (!el || state !== 'dormant' || hand) return
+  const box = el.getBoundingClientRect(), x0 = box.left + 52, y0 = box.top + 38, wide = Math.min(90, innerWidth * .2)
+  const top = scrollY, id = demo = {}
+  shake = null
+  let t = 0, last = performance.now()
+  const step = now => {
+    t += clamp((now - last) / 1000, 0, .05); last = now  // un tirón la retrasa, no se la salta
+    const swing = clamp(t / .15, 0, 1) * clamp((1.1 - t) / .2, 0, 1)
+    const over = t > 2.4 || demo !== id || scrollY !== top
+    const dx = over ? 0 : Math.sin(t * 2 * Math.PI * 2.4) * wide * swing, dy = over ? 0 : Math.cos(t * 2 * Math.PI * 1.2) * 14 * swing
+    el.style.translate = over ? '' : `${dx.toFixed(1)}px ${dy.toFixed(1)}px`
+    if (!over) { near({ clientX: x0 + dx, clientY: y0 + dy }); if (swing) trace(x0 + dx, y0 + dy); return requestAnimationFrame(step) }
+    if (demo !== id) return
+    demo = null; cursor = null; set('dormant'); aimAt()
+  }
+  requestAnimationFrame(step)
+}
+if (!still) new IntersectionObserver(([e], seen) => { if (e.isIntersecting) { seen.disconnect(); setTimeout(showShake, 350) } }, { threshold: .85 }).observe($('#agitar'))
+
 // ---------- Archivos y texto de fuera: se quedan en el navegador ----------
 function wrap(files, text) {
   if (files.length) {
     const [first] = files, src = first.type.startsWith('image/') && URL.createObjectURL(first)
     const one = src ? () => { const f = html('<img alt="" draggable="false">')(); f.firstChild.src = src; return f } : html(page)
-    return { name: files.length > 1 ? `${files.length} archivos` : first.name, n: Math.min(files.length, 3), face: files.length > 1 ? group(one, files.length) : one }
+    return { name: files.length > 1 ? `${files.length} archivos` : first.name, bytes: first.size, n: Math.min(files.length, 3), face: files.length > 1 ? group(one, files.length) : one }
   }
   if (text?.trim()) return { name: 'Texto', kind: 'text', text, face: note(text) }
 }
-addEventListener('dragover', e => { e.preventDefault(); near(inHole(e)) })
-addEventListener('dragleave', e => { if (!e.relatedTarget) { cursor = null; halt(); set('dormant') } })
+addEventListener('dragover', e => { e.preventDefault(); carry(e.clientX, e.clientY); if (!away) near(e) })
+addEventListener('dragenter', e => { if (!e.relatedTarget) shake = null })
+addEventListener('dragleave', e => { if (!e.relatedTarget) { carry(); cursor = null; halt(); set('dormant') } })
 addEventListener('drop', e => {
-  e.preventDefault()
+  e.preventDefault(); carry()
+  if (away) { for (const file of e.dataTransfer.files) space.toss(wrap([file]), e.clientX, e.clientY); return }
   const p = inHole(e), item = wrap([...e.dataTransfer.files], e.dataTransfer.getData('text/plain'))
-  if (state === 'openDrop' && item) keep(item, p, Array.from({ length: item.n ?? 1 }, item.face)); else set('dormant')
+  if ((state === 'openDrop' || state === 'overHole') && item) keep(item, p, Array.from({ length: item.n ?? 1 }, item.face)); else set('dormant')
   cursor = null; aimAt()
 })
-addEventListener('dragend', () => { cursor = null; if (state === 'attentive' || state === 'openDrop') set('dormant') })
+addEventListener('dragend', () => { cursor = null; if (!isOpen()) set('dormant') })
 addEventListener('paste', e => {
   if (state !== 'openPick') return
   const item = wrap([...e.clipboardData.files], e.clipboardData.getData('text/plain'))
@@ -721,14 +1053,14 @@ addEventListener('paste', e => {
 
 // ---------- Ratón y teclado ----------
 addEventListener('pointermove', e => {
-  if (e.pointerType !== 'mouse' || e.buttons) return
+  if (e.pointerType !== 'mouse' || e.buttons || away) return
   const p = inHole(e)
   if (rest(28).gap(p) > 8) shut = false
   if (state === 'dormant') { cursor = p.y < 260 ? p : null; if (cursor || drop.goal.depth) aimAt() }
   else if (state === 'openPick' && spread && !hole.contains(document.activeElement) && OPEN.gap(p) > 16) { cursor = null; closeHole() }
 })
 root.addEventListener('mouseleave', () => { if (state === 'dormant') { cursor = null; aimAt() } })
-hit.onpointerenter = e => { if (e.pointerType === 'mouse' && !e.buttons && !shut) dwell = setTimeout(openHole, 120) }
+hit.onpointerenter = e => { if (e.pointerType === 'mouse' && !e.buttons && !shut) dwell = setTimeout(openHole, 150) }
 hit.onpointerleave = () => clearTimeout(dwell)
 hit.onclick = e => { clearTimeout(dwell); e.detail === 0 ? openByKey() : openHole() }
 addEventListener('pointerdown', e => { if (state === 'openPick' && OPEN.gap(inHole(e)) > 0) closeHole() })
@@ -736,7 +1068,7 @@ addEventListener('pointerdown', e => { if (state === 'openPick' && OPEN.gap(inHo
 const lit = (e, on) => document.querySelectorAll(`kbd[data-k="${e.code}"], kbd[data-k="${e.key}"]`).forEach(k => k.classList.toggle('on', on))
 addEventListener('keydown', e => {
   lit(e, true)
-  if (e.altKey && e.code === 'Space') { e.preventDefault(); if (!e.repeat) openByKey(); return }
+  if (e.altKey && e.code === 'Space' && !away) { e.preventDefault(); if (!e.repeat) openByKey(); return }
   if (state !== 'openPick') return
   const tiles = [...tray.querySelectorAll('.tile')], i = tiles.indexOf(document.activeElement)
   if (e.key === 'Escape') closeHole()
@@ -752,7 +1084,9 @@ addEventListener('keyup', e => { lit(e, false); if (e.key === 'Meta') document.q
 addEventListener('blur', () => document.querySelectorAll('kbd.on').forEach(k => k.classList.remove('on')))
 
 // ---------- Por dentro ----------
-const lab = $('#lab'), idle = rest().toward({ x: 58, y: 120 }, 74, 50)
+const lab = $('#lab'), idle = rest().toward({ x: 58, y: 120 }, 52, 50)
+/// La gota cede cada vez menos: sigue al cursor de cerca, pero no se estira más de `most`.
+const give = (gap, most) => most * (1 - Math.exp(-Math.max(gap + 16, 0) / most))
 let morphed = false
 const big = new Liquid(idle, o => {
   const arms = [], { d, points } = o.path(300, arms), at = p => `${(p.x + 300).toFixed(1)} ${p.y.toFixed(1)}`
@@ -768,7 +1102,7 @@ const body = () => morphed ? OPEN : rest()
 lab.onpointermove = e => {
   const r = lab.getBoundingClientRect(), k = Math.max(r.width / PANEL.w, r.height / PANEL.h)
   const p = { x: (e.clientX - r.left - r.width / 2) / k, y: (e.clientY - r.top) / k }
-  big.to(morphed ? OPEN.toward(p, clamp(OPEN.gap(p) + 16, 0, 80), 56) : rest().pulled(p, 'openDrop'), FOLLOW)
+  big.to(morphed ? OPEN.toward(p, give(OPEN.gap(p), 26), 56) : rest().toward(p, give(rest().gap(p), 60), 50), FOLLOW)
 }
 lab.onpointerleave = () => big.to(morphed ? OPEN : idle, SETTLE)
 $('#morph').onclick = e => {
@@ -777,6 +1111,26 @@ $('#morph').onclick = e => {
   big.to(body().at(big.now.tip, 0, 40), SETTLE)
 }
 $('#tint').oninput = e => root.style.setProperty('--halo', e.target.value)
+
+// ---------- Descargar e instalar ----------
+{
+  const dot = $('.dot'), context = dot.querySelector('canvas').getContext('2d')
+  let time = 0, last = 0, spinning = false
+  const draw = () => mesh(context, time, 1.25, '#9a88ff', false)
+  const spin = now => {
+    time += Math.min((now - last) / 1000, .05) * 2; last = now; draw()
+    spinning = dot.matches(':hover, :focus-visible')
+    if (spinning) requestAnimationFrame(spin)
+  }
+  draw()
+  dot.onpointerenter = dot.onfocus = () => { if (!spinning && !still) { spinning = true; last = performance.now(); requestAnimationFrame(spin) } }
+}
+if (!still) {
+  const steps = $('.steps')
+  steps.classList.add('ready')
+  const seen = new IntersectionObserver(all => all.forEach(e => { if (e.isIntersecting) { seen.unobserve(e.target); e.target.classList.add('play') } }), { threshold: .6 })
+  for (const li of steps.children) seen.observe(li)
+}
 
 // ---------- Tragarse la página ----------
 let scrolled = 0
@@ -790,48 +1144,312 @@ $('#eat').onclick = async () => {
   if (state !== 'dormant' || pile.includes(PAGE)) return
   const p = $('#page')
   scrolled = scrollY; $('#void').hidden = false
+  document.body.append(hole); hole.classList.add('out')  // el agujero no se traga a sí mismo
   if (!still) {
     play(step => step({ tip: 0, depth: 130, spread: 84 }, 620))
     p.style.pointerEvents = 'none'
     await p.animate(fold(), { duration: 620, easing: 'cubic-bezier(.6, 0, .85, .25)' }).finished
     p.style.pointerEvents = ''
   }
-  p.hidden = true; $('.bar nav').style.visibility = 'hidden'
+  p.hidden = true
   keep(PAGE, { x: 0, y: 60 }); $('#back').focus({ preventScroll: true })
 }
 async function spitPage() {
   const p = $('#page')
   if (!p.hidden) return
-  closeHole(); take(PAGE)
-  p.hidden = false; $('.bar nav').style.visibility = ''
+  closeHole(); take(PAGE); $('#say').classList.remove('on')
+  p.hidden = false
   scrollTo({ top: scrolled, behavior: 'instant' })
   if (!still) {
     play(step => step({ tip: 0, depth: 90, spread: 70 }, 200))
     await p.animate(fold().reverse(), { duration: 560, easing: 'cubic-bezier(.15, .8, .3, 1)' }).finished
   }
-  $('#void').hidden = true; aimAt()
+  $('#void').hidden = true; bar.after(hole); hole.classList.remove('out'); aimAt()
   $('#eat').focus({ preventScroll: true })
+  age()
+}
+let aged = 0, aging = false
+/// Cerca de un agujero el tiempo va más despacio: al volver, fuera han pasado años. El reloj tarda un poco en enterarse.
+async function age() {
+  if (aging) return
+  aging = true
+  const now = new Date().getFullYear(), from = now + aged
+  aged += 7
+  say(`Dentro ha sido un momento. Aquí fuera han pasado ${aged} años.`)
+  for (let year = from; year <= now + aged; year++) { $('time').textContent = year; await sleep(still ? 0 : 160) }
+  await sleep(3200)
+  aging = false; clock()
 }
 $('#back').onclick = spitPage
 
+// ---------- El viaje ----------
+const space = (ITEMS => {
+const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b)
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
+const stage = $('.stage'), canvas = $('#space'), trip = $('.trip')
+
+// ---------- El espacio ----------
+// Agujero de gusano de Ellis: a distancia l de la garganta, el radio es √(b²+l²) y la altura b·asinh(l/b).
+// l > 0 es este lado; l < 0, el otro.
+let throat = still ? 1 : .02
+const FAR = 30, F = 1.75, NEAR = .04, MAX = 12
+const at = (l, a) => { const r = Math.hypot(throat, l); return [r * Math.cos(a), r * Math.sin(a), throat * Math.asinh(l / throat)] }
+
+const things = []
+/// Hundimiento de la superficie bajo las cosas: pesan según su tamaño.
+const dent = (x, y, side) => things.reduce((sum, t) => t.l * side > 0 ? sum + t.sink * Math.exp(-((x - t.p[0]) ** 2 + (y - t.p[1]) ** 2) * 1.2) : sum, 0)
+
+// ---------- Cámara: baja por la garganta y se gira para mirar atrás ----------
+let view = {}, sway = 0
+function look(p) {
+  const W = stage.clientWidth, H = stage.clientHeight, aspect = W / H
+  const out = p >= .5, k = smooth(0, 1, out ? (p - .5) * 2 : 1 - p * 2)
+  const wide = aspect < .8 ? 1.25 : 1, rho = 8.2 * wide * k ** 1.5, h = 5.6 * wide * k + .02, z = out ? -h : h
+  const tilt = Math.atan2(rho, h)
+  const turn = out ? (Math.PI - tilt) * smooth(0, .66, k) : tilt, s = Math.sin(turn), c = Math.cos(turn)
+  const ca = Math.cos(sway), sa = Math.sin(sway), spin = ([x, y, z]) => [x * ca - y * sa, x * sa + y * ca, z]
+  view = { W, H, aspect, f: F * clamp(aspect * .64, .53, 1), shift: mix(-.46, .36, smooth(.2, .85, p)) * (1 - .9 * Math.exp(-(((p - .5) / .16) ** 2))),
+    eye: spin([rho, 0, z]), right: spin([0, 1, 0]), up: spin([-c, 0, s]), dir: spin([-s, 0, -c]), side: z >= 0 ? 1 : -1, z }
+}
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+function project(q) {
+  const v = [q[0] - view.eye[0], q[1] - view.eye[1], q[2] - view.eye[2]], d = dot(v, view.dir)
+  return { d, x: (dot(v, view.right) * view.f / view.aspect / d + 1) / 2 * view.W, y: (1 - (dot(v, view.up) * view.f / d + view.shift)) / 2 * view.H }
+}
+
+// ---------- Dibujo ----------
+const gl = canvas.getContext('webgl2', { antialias: true, alpha: true })
+let draw = () => {}
+if (gl) {
+  const HEAD = '#version 300 es\nprecision highp float;const vec3 DAY=vec3(.910,.922,.945),NIGHT=vec3(.114,.071,.439),VIOLET=vec3(.549,.478,1.);'
+  const program = (vs, fs) => {
+    const p = gl.createProgram()
+    for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const s = gl.createShader(type); gl.shaderSource(s, HEAD + src); gl.compileShader(s)
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s))
+      gl.attachShader(p, s)
+    }
+    gl.linkProgram(p)
+    const all = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS)
+    for (let i = 0; i < n; i++) { const { name } = gl.getActiveUniform(p, i); all[name.replace('[0]', '')] = gl.getUniformLocation(p, name) }
+    return { p, u: all }
+  }
+  // El fondo: por la garganta se ve el cielo del otro lado.
+  const sky = program(`out vec2 n;void main(){n=vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.;gl_Position=vec4(n,1.,1.);}`,
+    `in vec2 n;out vec4 o;uniform vec3 eye,right,up,dir;uniform float f,aspect,shift,b;void main(){
+      vec3 d=dir+right*n.x*aspect/f+up*(n.y-shift)/f;float t=-eye.z/d.z;bool through=t>0.&&length(eye.xy+d.xy*t)<b;
+      o=vec4((eye.z>=0.)!=through?DAY:NIGHT,1.);}`)
+  const sheet = program(`in vec2 a;uniform vec3 eye,right,up,dir;uniform float f,aspect,shift,b;uniform vec4 mass[${MAX}];out float l;out float r;out float g;out float w;void main(){
+      l=sign(a.x)*pow(abs(a.x),1.7)*${FAR.toFixed(1)};r=sqrt(b*b+l*l);g=a.y;vec3 q=vec3(r*cos(a.y),r*sin(a.y),b*asinh(l/b));w=0.;
+      for(int i=0;i<${MAX};i++)if(mass[i].w*l>0.)w+=mass[i].z*exp(-dot(q.xy-mass[i].xy,q.xy-mass[i].xy)*1.2);
+      q.z-=w*sign(l);vec3 v=q-eye;float d=dot(v,dir);
+      gl_Position=vec4(dot(v,right)*f/aspect,dot(v,up)*f+shift*d,d*1.001-${(2 * NEAR).toFixed(3)},d);}`,
+    `in float l,r,g,w;out vec4 o;float line(float x,float px){float d=fwidth(x);return (1.-smoothstep(px-.6,px+.6,abs(fract(x-.5)-.5)/d))*(1.-smoothstep(.18,.55,d));}
+      void main(){float side=smoothstep(-.7,.7,l),fog=smoothstep(7.,18.,r);
+      vec3 base=mix(NIGHT,DAY,side),ink=mix(vec3(.72,.67,1.),vec3(.09,.08,.13),side);
+      float rim=exp(-l*l*1.1);base=mix(base,VIOLET,rim*.95);base*=1.-.16*side*exp(-abs(l)*.55);base=mix(base,VIOLET,clamp(w*.55,0.,.6));
+      float grid=max(line(l/.62,.55),line(g*9.549296586,.55));
+      o=vec4(mix(base,ink,grid*(1.-fog)*.78),1.);o.rgb=mix(o.rgb,side>.5?DAY:NIGHT,fog);}`)
+  // Malla en (u, ángulo): más fina cerca de la garganta.
+  const U = 320, V = 180, points = new Float32Array((U + 1) * (V + 1) * 2), index = new Uint32Array(U * V * 6)
+  for (let i = 0, k = 0; i <= U; i++) for (let j = 0; j <= V; j++) { points[k++] = i / U * 2 - 1; points[k++] = j / V * 2 * Math.PI }
+  for (let i = 0, k = 0; i < U; i++) for (let j = 0; j < V; j++) { const n = i * (V + 1) + j; for (const v of [n, n + 1, n + V + 1, n + 1, n + V + 2, n + V + 1]) index[k++] = v }
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, points, gl.STATIC_DRAW)
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW)
+  const slot = gl.getAttribLocation(sheet.p, 'a'); gl.enableVertexAttribArray(slot); gl.vertexAttribPointer(slot, 2, gl.FLOAT, false, 0, 0)
+  const mass = new Float32Array(MAX * 4)
+  draw = () => {
+    const k = Math.min(devicePixelRatio, 2), W = Math.round(view.W * k), H = Math.round(view.H * k)
+    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H }
+    gl.viewport(0, 0, W, H); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+    for (const { p, u } of [sky, sheet]) {
+      gl.useProgram(p)
+      for (const n of ['eye', 'right', 'up', 'dir']) gl.uniform3fv(u[n], view[n])
+      for (const n of ['f', 'aspect', 'shift']) gl.uniform1f(u[n], view[n])
+      gl.uniform1f(u.b, throat)
+      if (p === sky.p) { gl.disable(gl.DEPTH_TEST); gl.drawArrays(gl.TRIANGLES, 0, 3); continue }
+      mass.fill(0); things.slice(-MAX).forEach((t, i) => mass.set([t.p[0], t.p[1], t.sink, Math.sign(t.l)], i * 4)); gl.uniform4fv(u.mass, mass)
+      gl.enable(gl.DEPTH_TEST); gl.drawElements(gl.TRIANGLES, index.length, gl.UNSIGNED_INT, 0)
+    }
+  }
+}
+
+// ---------- Cosas ----------
+const human = n => n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toLocaleString('es', { maximumFractionDigits: 1 })} MB`
+const weigh = bytes => clamp(.12 + Math.log10(Math.max(bytes, 1e3) / 1e3) * .13, .12, .75)
+/// Dónde queda cada cosa al otro lado: [distancia, ángulo].
+const narrow = innerWidth < 760
+const berths = narrow ? [[3.6, 1.05], [3.6, -1.05], [5.6, 2.35], [5.6, -2.35], [5.4, .5], [5.4, -.5]] : [[4.3, .95], [4.3, -.95], [5.4, 1.6], [5.4, -1.6], [3.2, 1.9], [3.2, -1.9], [6.6, 1.15], [6.6, -1.15], [7.4, 1.75], [7.4, -1.75]]
+
+function add(item, l, a) {
+  const { name, bytes, href } = item
+  const el = document.createElement(href ? 'a' : 'button'), label = document.createElement('b'), size = document.createElement('span')
+  el.className = 'thing'; label.textContent = name; size.textContent = human(bytes)
+  el.append(...item.face().childNodes, label, size)
+  const t = { el, item, name, l, a, p: [0, 0, 0], weight: weigh(bytes), sink: 0, spin: 0, held: null, trip: null, isApp: !!href }
+  if (href) { el.href = href; el.dataset.get = ''; el.draggable = false; el.setAttribute('aria-label', `Descargar ${name}`) }
+  else { el.onpointerdown = e => grab(e, t); el.onclick = e => { if (!t.moved) fall(t) } }
+  stage.append(el); things.push(t); label_(t); wake()
+  return t
+}
+const label_ = t => { if (!t.isApp) t.el.setAttribute('aria-label', `${t.name}: ${t.l > 0 ? 'tirar al agujero' : 'devolver al otro lado'}`) }
+
+/// Cae al otro lado siguiendo una geodésica: velocidad constante y momento angular h < b, así que siempre atraviesa.
+function fall(t) {
+  if (t.trip || t.isApp) return
+  const to = -Math.sign(t.l), taken = things.filter(o => o !== t && (o.trip ? o.trip.to : Math.sign(o.l)) === to).map(o => o.berth)
+  t.berth = berths.find(b => !taken.includes(b)) ?? berths[things.length % berths.length]
+  t.trip = { to, from: null }
+  if (still) land(t)
+  wake()
+}
+function land(t) {
+  t.l = t.trip.to * t.berth[0]; t.a = t.berth[1]; t.trip = null; t.spin = 0; label_(t)
+  const there = things.filter(o => o.l < 0 && !o.isApp).length
+  $('.hint').textContent = there ? `${there === 1 ? '1 cosa ha llegado' : `${there} cosas han llegado`} al otro lado. Baja a por ${there === 1 ? 'ella' : 'ellas'}.` : 'Tira algo al agujero y baja a buscarlo.'
+  $('#found').textContent = there ? 'Aquí está lo que tiraste. Wormhole guarda tus últimas cinco cosas, o hasta veinte si lo prefieres, también si reinicias el Mac.' : 'Guarda tus últimas cinco cosas, o hasta veinte si lo prefieres, también si reinicias el Mac.'
+}
+const H = .9
+function advance(t, dt) {
+  const { to } = t.trip, past = t.l * to > 0, f = past ? Math.abs(t.l) / t.berth[0] : 0
+  const r2 = throat ** 2 + t.l ** 2, v = 7 * (1 - .82 * smooth(.25, 1, f))
+  t.l += to * v * Math.sqrt(1 - H * H / r2) * dt
+  if (!past || f < .12) { t.a += v * H / r2 * dt; t.trip.from = t.a }
+  else { let d = (t.berth[1] - t.trip.from) % (2 * Math.PI); if (d < 0) d += 2 * Math.PI; t.a = t.trip.from + d * smooth(.1, 1, f) }
+  t.spin = past ? 200 + 160 * smooth(0, 1, f) : 200 * (1 - smooth(0, 6, Math.abs(t.l)))
+  if (t.l * to >= t.berth[0] - .02) land(t)
+}
+
+/// El punto de la superficie que queda bajo la pantalla en (x, y), en el lado de la cámara.
+function under(x, y) {
+  let best = { d: 1e9, l: 5, a: 0 }
+  // ponytail: fuerza bruta sobre una rejilla de 2400 puntos, solo al soltar; intersección analítica si hiciera falta afinar
+  for (let i = 0; i < 40; i++) for (let j = 0; j < 60; j++) {
+    const l = view.side * (.2 + i * .25), a = j / 60 * 2 * Math.PI, q = project(at(l, a)), d = q.d > .3 ? Math.hypot(q.x - x, q.y - y) : 1e9
+    if (d < best.d) best = { d, l, a }
+  }
+  return best
+}
+function grab(e, t) {
+  if (e.button || !e.isPrimary || t.trip) return
+  const x0 = e.clientX, y0 = e.clientY, box = stage.getBoundingClientRect(), start = project(t.p)
+  t.moved = false
+  const move = e => {
+    if (!t.moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 5) return
+    t.moved = true; t.el.classList.add('held')
+    t.held = [start.x + e.clientX - x0, start.y + e.clientY - y0]; carry(e.clientX, e.clientY); wake()
+  }
+  const end = e => {
+    removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end)
+    carry()
+    if (!t.held) return
+    const spot = under(e.clientX - box.left, e.clientY - box.top)
+    t.el.classList.remove('held'); t.held = null
+    if (e.type === 'pointerup') { t.l = spot.l; t.a = spot.a; fall(t) }
+    wake()
+  }
+  addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end)
+}
+// ---------- Fotograma ----------
+const says = [['.say.a', p => 1 - smooth(.07, .17, p)], ['.say.m', p => smooth(.41, .47, p) * (1 - smooth(.66, .74, p))], ['.say.b', p => smooth(.86, .95, p)]].map(([s, f]) => [$(s), f])
+let shown = null, last = 0, awake = false, aim = 0, opening = still ? 1 : 0
+const wake = () => { if (!awake) { awake = true; last = performance.now(); requestAnimationFrame(frame) } }
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, .05); last = now
+  const raw = clamp((scrollY - trip.offsetTop) / (trip.offsetHeight - innerHeight)), goal = still ? Math.round(clamp((raw - .06) / .8) * 2) / 2 : clamp((raw - .06) / .8)
+  shown = shown === null || still ? goal : mix(goal, shown, Math.exp(-dt * 9))
+  sway = still ? 0 : mix(aim, sway, Math.exp(-dt * 5))
+  if (opening < 1) { opening = Math.min(1, opening + dt / 1.5); throat = mix(.02, 1, 1 - (1 - opening) ** 4) }
+  let busy = opening < 1 || Math.abs(goal - shown) > 1e-4 || Math.abs(aim - sway) > 1e-4
+  look(shown)
+  for (const t of things) {
+    if (t.trip) { advance(t, dt); busy = true }
+    const sink = t.held || t.trip ? 0 : t.weight * smooth(.35, 1, opening)
+    t.sink = still ? sink : mix(sink, t.sink, Math.exp(-dt * 7))
+    if (Math.abs(sink - t.sink) > .002) busy = true
+    t.p = at(t.l, t.a)
+  }
+  for (const t of things) {
+    const side = Math.sign(t.l), q = project([t.p[0], t.p[1], t.p[2] - side * dent(t.p[0], t.p[1], side)])
+    const size = t.held ? 1.05 : clamp(7.6 / q.d, t.trip ? 0 : .8, 2.6), seen = smooth(-.35, .5, t.l * view.side) * smooth(.9, 2.2, q.d) * (1 - smooth(9, 13, Math.abs(t.l)))
+    const [x, y] = t.held ?? [q.x, q.y - 20 * size], drawn = narrow ? size * .85 : size
+    t.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${drawn.toFixed(3)}) rotate(${t.trip ? t.spin.toFixed(1) : 0}deg)`
+    t.el.style.opacity = t.held ? 1 : seen; t.el.style.visibility = t.held || seen > .02 ? 'visible' : 'hidden'
+    t.el.style.zIndex = t.held ? 35 : Math.round(clamp(25 - q.d, 1, 25))
+  }
+  for (const [el, f] of says) { const o = f(shown); el.style.opacity = o; el.inert = o < .5 }
+  stage.classList.toggle('night', shown > .43)
+  draw()
+  awake = busy
+  if (busy) requestAnimationFrame(frame)
+}
+addEventListener('scroll', wake, { passive: true }); addEventListener('resize', wake)
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && scrollY < trip.offsetHeight) { aim = (e.clientX / innerWidth - .5) * -.22; wake() } })
+
+for (const item of ITEMS) if (item.bytes) add(item, ...(narrow ? item.nearSmall : item.near))
+add({ ...DMG, bytes: 1734875, href: get.href }, narrow ? -4.4 : -3.1, .1)
+const of = item => things.find(t => t.item === item)
+const isFar = t => (t.trip ? t.trip.to : Math.sign(t.l)) < 0
+return {
+  things,
+  /// El mismo agujero: lo que entra o sale por el notch cambia también de lado aquí. `side`: 1 este, -1 el otro.
+  place(item, side) {
+    const t = of(item)
+    if (!t || t.isApp || (isFar(t) ? -1 : 1) === side) return
+    if (!t.trip) fall(t)
+    if (t.trip) { t.trip.to = side; land(t) }
+    wake()
+  },
+  /// Un archivo de tu Mac: solo se leen el nombre y el tamaño, y no sale del navegador.
+  toss(item, x, y) {
+    if (things.length >= MAX) return
+    const box = stage.getBoundingClientRect(), spot = under(x - box.left, y - box.top)
+    fall(add(item, spot.l, spot.a))
+  },
+  isFar,
+}
+})(things)
+
+// ---------- Entrar y salir del viaje ----------
+let away = true, peeking = false
+/// Reparte las cosas según el lado en que quedaron: las del otro están en el notch, las de este por la página.
+function sync() {
+  for (const t of space.things) {
+    if (t.isApp) continue
+    const el = [...document.querySelectorAll('.obj')].find(o => o.item === t.item), kept = pile.includes(t.item)
+    if (space.isFar(t)) { el?.remove(); if (!kept) pile.unshift(t.item) }
+    else { pile = pile.filter(i => i !== t.item); if (!el) put(t.item) }
+  }
+  while (pile.length > 5) { const out = pile.findLast(i => i !== DMG && i !== PAGE); take(out); put(out) }
+  $('#inside').textContent = space.things.some(t => !t.isApp && space.isFar(t)) ? 'dentro lo que tiraste' : 'la app dentro'
+  fill()
+}
+function arrive() {
+  const top = $('#page').hidden ? 0 : $('#tumac').getBoundingClientRect().top, next = top > innerHeight * .55
+  // Las cosas se colocan antes de que el escritorio asome, para que nada aparezca ni desaparezca a la vista.
+  if (top < innerHeight !== peeking) { peeking = !peeking; if (peeking) sync() }
+  if (next === away) return
+  away = next
+  if (away) { if (state === 'openPick') closeHole(); cursor = null; return aimAt() }
+  sync(); aimAt()
+  if (!still && state === 'dormant') setTimeout(() => { if (state === 'dormant') play(step => step({ tip: 0, depth: 58, spread: 52 }, 150)) }, 260)
+}
+const bar = $('.bar'), tones = [...document.querySelectorAll('[data-tone]')].filter(s => s !== bar)
+/// La barra toma el color de la sección que tiene debajo y marca en cuál estás.
+function tint() {
+  const top = s => s.getBoundingClientRect().top, now = tones.findLast(s => top(s) <= 16) ?? tones[0]
+  bar.dataset.tone = now.dataset.tone
+  bar.querySelectorAll('.far').forEach(a => a.getAttribute('href') === '#' + now.id ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'))
+  hole.classList.toggle('over', top(lab) <= 40 && lab.getBoundingClientRect().bottom > 32)
+}
+for (const f of [arrive, tint]) { addEventListener('scroll', f, { passive: true }); addEventListener('resize', f) }
+
 // ---------- Arranque ----------
-const clock = () => { document.querySelector('time').textContent = new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }) }
+const clock = () => { if (!aging) document.querySelector('time').textContent = new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }) }
 clock(); setInterval(clock, 10000)
 addEventListener('resize', fit); fit(); fill()
-things.forEach(t => put(t))
-drop.draw(dormant())
-if (!still && !location.hash) {
-  // Del negro completo al notch, con la misma curva que el icono.
-  const W = innerWidth / scale / 2, H = innerHeight / scale, t0 = performance.now(), mix = (a, b, t) => a + (b - a) * t
-  const pour = t => {
-    const k = clamp((t - t0 - 150) / 1000, 0, 1), up = 1 - (1 - k) ** 3, y = mix(H + 20, -2, Math.min(up * 1.25, 1)), w = mix(W * 1.7, 90, up ** 2)
-    const tip = Math.max(mix(H * 1.35, 30, up), y)
-    $('#pour').setAttribute('d', k === 1 ? '' : `M-4000 -2H4600V${y}H${300 + w}C${300 + w * .4355} ${y} ${300 + w * .455} ${tip} 300 ${tip}S${300 - w * .4355} ${y} ${300 - w} ${y}H-4000Z`)
-    if (k < 1) requestAnimationFrame(pour)
-    else if (state === 'dormant') play(step => step({ tip: 0, depth: 58, spread: 52 }, 130))
-  }
-  requestAnimationFrame(pour)
-}
+things.filter(t => !t.bytes).forEach(t => put(t))
+hole.dataset.state = state; drop.draw(dormant()); arrive(); tint()
 </script>
 </body>
 </html>
