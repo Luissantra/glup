@@ -37,9 +37,9 @@ struct Approach: Equatable {
     @ObservationIgnored private var dragWatcher: DragWatcher?
     @ObservationIgnored private var hoverWatcher: HoverWatcher?
     /// Polls the mouse button while a drag is in flight: global monitors may miss the mouse up of another app's drag.
-    /// Runs in attentive and openDrop so it keeps going after the drag leaves the capsule.
+    /// Runs in attentive, openDrop and openWide so it keeps going after the drag leaves the capsule.
     @ObservationIgnored private var dragEndPoll: Timer?
-    /// When the poll first saw the left button up while in openDrop; nil while it is held.
+    /// When the poll first saw the left button up while in openDrop or openWide; nil while it is held.
     @ObservationIgnored private var buttonUpSince: Date?
     /// Thumbnails by file id (item id for images), kept across openings so tiles never blink to placeholders; pruned as items leave.
     var thumbnails: [UUID: NSImage] = [:]
@@ -55,8 +55,15 @@ struct Approach: Equatable {
             MainActor.assumeIsolated { self?.rebuildPanels() }
         }
         dragWatcher = DragWatcher(onBegan: { [weak self] in self?.send(.dragBegan) },
+                                  onShaken: { [weak self] in self?.dragShaken() },
                                   onEnded: { [weak self] in self?.endDragIfAttentive() })
         hoverWatcher = HoverWatcher(controller: self)
+    }
+
+    private func dragShaken() {
+        guard UserDefaults.standard.object(forKey: SettingsView.shakeKey) as? Bool ?? true else { return }
+        send(.dragShaken)
+        Self.log.info("Drag shaken: \(String(describing: self.state), privacy: .public)")
     }
 
     /// The one way to open Settings: an agent app must activate first so the window comes to front.
@@ -144,7 +151,7 @@ struct Approach: Equatable {
         } else if state == .dormant {
             activeScreen = nil
         }
-        let dragging = state == .attentive || state == .openDrop
+        let dragging = [.attentive, .openDrop, .openWide].contains(state)
         if dragging, dragEndPoll == nil {
             let timer = Timer(timeInterval: 0.15, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.pollDrag() }
@@ -173,13 +180,13 @@ struct Approach: Equatable {
         }
     }
 
-    /// Every 0.15 s while a drag is in flight: follows the cursor to another screen while attentive, ends the drag
+    /// Every 0.15 s while a drag is in flight: follows the cursor to another screen while out of the capsule, ends the drag
     /// once the button is up outside the capsule, and is the safety net for an openDrop whose drag session never ended.
     private func pollDrag() {
         guard NSEvent.pressedMouseButtons & 1 == 0 else {
             buttonUpSince = nil
             let infos = screenInfos()
-            if state == .attentive, let i = NotchGeometry.screenIndex(containing: NSEvent.mouseLocation, in: infos),
+            if state != .openDrop, let i = NotchGeometry.screenIndex(containing: NSEvent.mouseLocation, in: infos),
                i != activeScreen {
                 activeScreen = i
                 layoutPanels(infos)
@@ -187,12 +194,12 @@ struct Approach: Equatable {
             return
         }
         endDragIfAttentive()
-        guard state == .openDrop else { return }
+        guard state == .openDrop || state == .openWide else { return }
         let since = buttonUpSince ?? .now
         buttonUpSince = since
         // Long enough for a late drop to land first (see endDragIfAttentive).
         if Date.now.timeIntervalSince(since) > 1.5 {
-            Self.log.info("Ending an openDrop whose drag session never ended")
+            Self.log.info("Ending a drop whose drag session never ended")
             send(.dragEnded)
         }
     }
@@ -262,6 +269,7 @@ struct Approach: Equatable {
         for screen in NSScreen.screens {
             Self.log.info("""
                 screen frame=\(NSStringFromRect(screen.frame), privacy: .public) \
+                safeTop=\(screen.safeAreaInsets.top, privacy: .public) \
                 auxLeft=\(String(describing: screen.auxiliaryTopLeftArea), privacy: .public) \
                 auxRight=\(String(describing: screen.auxiliaryTopRightArea), privacy: .public)
                 """)
@@ -271,10 +279,19 @@ struct Approach: Equatable {
     /// ScreenInfo wants global coordinates. On the built-in screen (origin 0,0) local and global coincide, so the
     /// space of the auxiliary areas could not be told apart empirically; an area that does not lie inside the
     /// screen frame must be screen-local and is shifted by the frame origin.
+    /// On Macs with an island the menu bar is taller than the camera cutout, so the cutout's height is taken from the
+    /// safe area, which ends where it does.
     private static func screenInfo(_ screen: NSScreen) -> ScreenInfo {
         let frame = screen.frame
         func global(_ r: CGRect?) -> CGRect? {
-            r.map { frame.contains($0) ? $0 : $0.offsetBy(dx: frame.minX, dy: frame.minY) }
+            r.map { area in
+                var area = frame.contains(area) ? area : area.offsetBy(dx: frame.minX, dy: frame.minY)
+                if screen.safeAreaInsets.top > 0 {
+                    area.size.height = screen.safeAreaInsets.top
+                    area.origin.y = frame.maxY - area.height
+                }
+                return area
+            }
         }
         return ScreenInfo(frame: frame, auxiliaryTopLeft: global(screen.auxiliaryTopLeftArea),
                           auxiliaryTopRight: global(screen.auxiliaryTopRightArea))

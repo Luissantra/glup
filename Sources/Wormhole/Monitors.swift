@@ -7,14 +7,17 @@ import WormholeCore
     private static let log = Logger(subsystem: "com.luissantra.Wormhole", category: "DragWatcher")
 
     private let onBegan: () -> Void
+    private let onShaken: () -> Void
     private let onEnded: () -> Void
     /// Drag pasteboard changeCount at the last mouse down; nil when no gesture is being watched.
     private var baseline: Int?
     private var began = false
+    private var shake = ShakeDetector()
     private var monitors: [Any] = []
 
-    init(onBegan: @escaping () -> Void, onEnded: @escaping () -> Void) {
+    init(onBegan: @escaping () -> Void, onShaken: @escaping () -> Void, onEnded: @escaping () -> Void) {
         self.onBegan = onBegan
+        self.onShaken = onShaken
         self.onEnded = onEnded
         let mask: NSEvent.EventTypeMask = [.leftMouseDown, .leftMouseDragged, .leftMouseUp]
         // Global monitors see other apps' events; local ones see drags starting in our own panels.
@@ -46,10 +49,13 @@ import WormholeCore
             // Gestures starting in our own panels are our drag-outs, not drags to swallow.
             baseline = event.window is NotchPanel ? nil : NSPasteboard(name: .drag).changeCount
             began = false
+            shake = ShakeDetector()
         case .leftMouseDragged:
-            guard !began, let baseline, NSPasteboard(name: .drag).changeCount != baseline else { return }
-            began = true
-            onBegan()
+            if !began, let baseline, NSPasteboard(name: .drag).changeCount != baseline {
+                began = true
+                onBegan()
+            }
+            if began, shake.moved(to: NSEvent.mouseLocation, at: event.timestamp) { onShaken() }
         case .leftMouseUp:
             baseline = nil
             if began {
@@ -158,7 +164,7 @@ import WormholeCore
             } else if armed {
                 controller.send(.pointerLeft)
             }
-        case .attentive, .openDrop, .draggingOut:
+        case .attentive, .openDrop, .openWide, .draggingOut:
             cancelDwell()
         }
     }

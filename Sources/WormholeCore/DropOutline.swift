@@ -8,7 +8,9 @@ public struct DropOutline: Equatable, Sendable {
     public var right: CGFloat
     /// Height of the body; 0 where there is no notch, so the drop hangs straight from the edge of the screen.
     public var height: CGFloat
-    /// Radius of the concave curves joining the body to the top edge.
+    /// Where the body starts: 0 hangs from the top edge; below it the body floats, rounded all around, as an island.
+    public var top: CGFloat = 0
+    /// Radius of the concave curves joining the body to the top edge, when it hangs from it.
     public var shoulder: CGFloat = 0
     /// The drop: where on the edge it comes out, how far it goes (negative dents the body) and half its width at the tip.
     /// `tip` runs along the edge from below the notch, up the right side when positive and up the left when negative.
@@ -16,25 +18,35 @@ public struct DropOutline: Equatable, Sendable {
     public var depth: CGFloat = 0
     public var spread: CGFloat = 40
 
-    public init(left: CGFloat, right: CGFloat, height: CGFloat, shoulder: CGFloat = 0,
+    public init(left: CGFloat, right: CGFloat, height: CGFloat, top: CGFloat = 0, shoulder: CGFloat = 0,
                 tip: CGFloat = 0, depth: CGFloat = 0, spread: CGFloat = 40) {
         self.left = left
         self.right = right
         self.height = height
+        self.top = top
         self.shoulder = shoulder
         self.tip = tip
         self.depth = depth
         self.spread = spread
     }
 
-    /// The physical notch, plus `wing` on its right for the counter; nothing where there is no notch.
-    public static func rest(notch: CGSize, physical: Bool, wing: CGFloat) -> DropOutline {
-        DropOutline(left: -notch.width / 2, right: notch.width / 2 + (physical ? wing : 0), height: physical ? notch.height : 0)
+    /// The physical notch, or the island floating `top` below the edge, plus `wing` on its right for the counter;
+    /// nothing where there is no notch.
+    public static func rest(notch: CGSize, physical: Bool, top: CGFloat = 0, wing: CGFloat) -> DropOutline {
+        DropOutline(left: -notch.width / 2, right: notch.width / 2 + (physical ? wing : 0), height: physical ? notch.height : 0,
+                    top: top)
     }
 
     /// The capsule holding the tiles.
     public static let open = DropOutline(left: -NotchGeometry.openSize.width / 2, right: NotchGeometry.openSize.width / 2,
                                          height: NotchGeometry.openSize.height, shoulder: 12)
+
+    /// The same shape, starting `top` below the edge of the screen.
+    public func floating(at top: CGFloat) -> DropOutline {
+        var outline = self
+        outline.top = top
+        return outline
+    }
 
     /// Distance from the lower edge at which a drag starts pulling it.
     private static let pullReach: CGFloat = 500
@@ -59,6 +71,8 @@ public struct DropOutline: Equatable, Sendable {
         case .openDrop:
             // From the bare edge of a screen the drop comes out right above the cursor.
             return bulging(toward: cursor, depth: max((height < 1 ? cursor.y : gap) + 16, 34), spread: 50)
+        case .openWide:
+            return bulging(toward: cursor, depth: 58, spread: 56)
         case .draggingOut:
             guard gap > -20, !letsGo(of: cursor) else { return self }
             // Wider than the tile, which covers what is right under the cursor.
@@ -93,6 +107,8 @@ public struct DropOutline: Equatable, Sendable {
             outline.right += grown
             outline.height += grown
             outline.shoulder = grown
+            // Not up to the edge of the screen, or it would stop floating.
+            outline.top -= min(grown, top) / 2
         }
         outline.spread = spread
         outline.tip = tip
@@ -111,20 +127,46 @@ public struct DropOutline: Equatable, Sendable {
 
     // MARK: Along the edge
 
-    private var corner: CGFloat { max(0, min(20, height, (right - left) / 2)) }
+    private var isFloating: Bool { top > 0 }
+    private var corner: CGFloat { max(0, min(20, isFloating ? (height - top) / 2 : height, (right - left) / 2)) }
+    /// Where the straight sides start, below the curves at the top.
+    private var sideTop: CGFloat { isFloating ? top + corner : shoulder }
     /// Without a notch the drop hangs from the edge of the screen, anywhere in the panel.
     private var isBare: Bool { height < 1 }
+
+    /// How much of an island this is: 1 the closed one, all round at the sides, down to 0 on its way to the capsule.
+    private var pill: CGFloat { isFloating ? min(max(1.1 - (height - corner - sideTop) / 40, 0), 1) : 0 }
+
+    /// An island is too small for a drop to come out of its sides: the whole of it stretches sideways, and only what
+    /// goes down is a drop, out of a wider body.
+    private var stretched: DropOutline {
+        let pill = pill, way = direction
+        guard pill > 0, depth > 0 else { return self }
+        var outline = self
+        let from = edge(at: heldTip), shift = depth * way.dx * pill
+        let wider = 22 * min(depth / 30, 1) * min(2 * way.dy, 1) * pill
+        let most = NotchGeometry.panelSize.width / 2 - Self.margin
+        outline.left = max(left + min(shift, 0) - wider, min(left, -most))
+        outline.right = min(right + max(shift, 0) + wider, max(right, most))
+        // As low as the drop would have gone.
+        outline.depth += (max(from.y + depth * way.dy - height, 0) - depth) * pill
+        outline.spread *= 1 - 0.25 * pill
+        outline.tip = heldTip + (from.x + shift - heldTip) * pill
+        let flat = outline.lengths(outline.tip < 0 ? -1 : 1).flat
+        outline.tip += (min(max(outline.tip, -flat), flat) - outline.tip) * pill
+        return outline
+    }
 
     /// Lengths of the edge on one side (1 right, -1 left), from below the notch to the top of the screen.
     private func lengths(_ side: CGFloat) -> (flat: CGFloat, arc: CGFloat, up: CGFloat) {
         if isBare { return (NotchGeometry.panelSize.width / 2 - 1, 0, 0) }
-        return ((side > 0 ? right : -left) - corner, corner * .pi / 2, max(height - corner - shoulder, 0))
+        return ((side > 0 ? right : -left) - corner, corner * .pi / 2, max(height - corner - sideTop, 0))
     }
 
     /// The highest a tip goes on one side: the drop needs room to join the body before the top of the screen.
     private func highest(_ side: CGFloat) -> CGFloat {
         let (flat, arc, up) = lengths(side)
-        return isBare ? flat - reach : flat + arc + up - min(spread, (arc + up) / 2)
+        return isBare ? flat - reach : flat + arc + up - min(spread, (arc + up) / 2) * (1 - pill)
     }
 
     /// Tip positions, from the end of the flat edge, over which the drop turns from downwards to sideways.
@@ -162,8 +204,10 @@ public struct DropOutline: Equatable, Sendable {
     /// Length of the edge the drop takes on each side of its tip, where there is room.
     private var reach: CGFloat { 2.2 * spread }
 
-    /// `closed: false` leaves out the top edge, for drawing the rim.
-    public func path(closed: Bool) -> CGPath {
+    /// `closed: false` leaves out the edge of the screen, for drawing the rim.
+    public func path(closed: Bool) -> CGPath { stretched.drawn(closed: closed) }
+
+    private func drawn(closed: Bool) -> CGPath {
         let path = CGMutablePath(), r = corner
         if abs(depth) > 0.1 {
             let ends = [-1, 1].map { side in let (flat, arc, up) = lengths(side); return side * (flat + arc + up) }
@@ -173,27 +217,47 @@ public struct DropOutline: Equatable, Sendable {
             let points = Self.span(start, from, by: 1.5).map { edge(at: $0).moved(pushed.left) }
                 + dropPoints(from: from, to: to, pushed: pushed)
                 + Self.span(to, end, by: 1.5).map { edge(at: $0).moved(pushed.right) }
-            func top(_ side: CGFloat, _ push: CGFloat) -> CGFloat { push + side * (shoulder + min(abs(push) / 4, Self.flare)) }
+            func topEnd(_ side: CGFloat, _ push: CGFloat) -> CGFloat { push + side * (shoulder + min(abs(push) / 4, Self.flare)) }
             if isBare {
                 path.move(to: CGPoint(x: start, y: 0))
+            } else if isFloating {
+                addTopCorner(to: path, x: left + pushed.left, side: -1)
             } else {
-                path.move(to: CGPoint(x: left + top(-1, pushed.left), y: 0))
+                path.move(to: CGPoint(x: left + topEnd(-1, pushed.left), y: 0))
                 path.addQuadCurve(to: CGPoint(x: left + pushed.left, y: shoulder), control: CGPoint(x: left + pushed.left, y: 0))
             }
             points.forEach { path.addLine(to: $0) }
-            if !isBare {
-                path.addQuadCurve(to: CGPoint(x: right + top(1, pushed.right), y: 0), control: CGPoint(x: right + pushed.right, y: 0))
+            if isFloating {
+                addTopCorner(to: path, x: right + pushed.right, side: 1)
+            } else if !isBare {
+                path.addQuadCurve(to: CGPoint(x: right + topEnd(1, pushed.right), y: 0), control: CGPoint(x: right + pushed.right, y: 0))
             }
         } else {
-            path.move(to: CGPoint(x: left - shoulder, y: 0))
-            path.addQuadCurve(to: CGPoint(x: left, y: shoulder), control: CGPoint(x: left, y: 0))
+            if isFloating {
+                addTopCorner(to: path, x: left, side: -1)
+            } else {
+                path.move(to: CGPoint(x: left - shoulder, y: 0))
+                path.addQuadCurve(to: CGPoint(x: left, y: shoulder), control: CGPoint(x: left, y: 0))
+            }
             path.addArc(tangent1End: CGPoint(x: left, y: height), tangent2End: CGPoint(x: left + r, y: height), radius: r)
             path.addArc(tangent1End: CGPoint(x: right, y: height), tangent2End: CGPoint(x: right, y: height - r), radius: r)
-            path.addLine(to: CGPoint(x: right, y: shoulder))
-            path.addQuadCurve(to: CGPoint(x: right + shoulder, y: 0), control: CGPoint(x: right, y: 0))
+            if isFloating {
+                addTopCorner(to: path, x: right, side: 1)
+            } else {
+                path.addLine(to: CGPoint(x: right, y: shoulder))
+                path.addQuadCurve(to: CGPoint(x: right + shoulder, y: 0), control: CGPoint(x: right, y: 0))
+            }
         }
-        if closed { path.closeSubpath() }
+        // An island has no edge on the screen's: its rim goes all around.
+        if closed || isFloating { path.closeSubpath() }
         return path
+    }
+
+    /// The rounded top corner of an island whose side is at `x`: the left one starts the path, the right one ends it.
+    private func addTopCorner(to path: CGMutablePath, x: CGFloat, side: CGFloat) {
+        let onTop = CGPoint(x: x - side * corner, y: top), onSide = CGPoint(x: x, y: top + corner), angle = CGPoint(x: x, y: top)
+        if side < 0 { path.move(to: onTop) } else { path.addLine(to: onSide) }
+        path.addArc(tangent1End: angle, tangent2End: side < 0 ? onSide : onTop, radius: corner)
     }
 
     /// How far a drop moves the top of one side: sideways it slides along the edge of the screen instead of hanging

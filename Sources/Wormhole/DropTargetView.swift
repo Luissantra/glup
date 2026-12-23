@@ -1,7 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// Drag destination while a drag is in flight: the open capsule, or a larger catch area around the attentive one.
+/// Drag destination while a drag is in flight: the open capsule, a larger catch area around the attentive one, or the
+/// whole screen once the drag has been shaken.
 final class DropTargetView: NSView {
     private weak var controller: AppController?
 
@@ -32,8 +33,18 @@ final class DropTargetView: NSView {
         controller?.send(.dragEnded)
     }
 
+    override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        sender.animatesToDestination = controller?.state == .openWide
+        return true
+    }
+
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
         guard let controller, controller.acceptDrop(sender.draggingPasteboard) else { return false }
+        if sender.animatesToDestination {
+            // macOS flies what was dropped far from the notch into it.
+            let notch = NSRect(x: bounds.midX - 8, y: bounds.maxY - 24, width: 16, height: 16)
+            sender.enumerateDraggingItems(for: self, classes: [NSPasteboardItem.self]) { item, _, _ in item.draggingFrame = notch }
+        }
         controller.send(.dragEnded)
         return true
     }

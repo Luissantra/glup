@@ -54,7 +54,7 @@ final class NotchPanel: NSPanel {
     }
 
     func layout(for state: WormholeState, info: ScreenInfo) {
-        setFrame(NotchGeometry.panelRect(info), display: false)
+        setFrame(state == .openWide ? NotchGeometry.wideRect(info) : NotchGeometry.panelRect(info), display: false)
         ignoresMouseEvents = state == .dormant
     }
 }

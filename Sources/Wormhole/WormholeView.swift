@@ -77,7 +77,7 @@ struct WormholeView: View {
         let state = isActive ? controller.state : .dormant
         let items = controller.pile.items
         let showsTiles = state == .openPick || state == .draggingOut
-        let isTracking = !reduceMotion && [.attentive, .openDrop, .draggingOut].contains(state)
+        let isTracking = !reduceMotion && [.attentive, .openDrop, .openWide, .draggingOut].contains(state)
         let approach = controller.approach.flatMap { $0.screen == screenIndex && state == .dormant && !reduceMotion ? $0.point : nil }
         let outline = outline(state, isTracking: isTracking, approach: approach)
         ZStack(alignment: .top) {
@@ -89,7 +89,7 @@ struct WormholeView: View {
                 .padding(.top, notch.height)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 // Kept inside the black while it moves.
-                .clipShape(DropShape(outline: reduceMotion ? .open : outline))
+                .clipShape(DropShape(outline: reduceMotion ? capsule : outline))
             ForEach(swallowed) { item in
                 SwallowedImage(image: item.image, from: inPanel(item.from), to: inPanel(CGPoint(x: item.from.x / 3, y: 12)),
                                delay: item.delay)
@@ -118,7 +118,7 @@ struct WormholeView: View {
             var hasLetGo = false
             while !Task.isCancelled {
                 let point = mouse()
-                if controller.state == .draggingOut, DropOutline.open.letsGo(of: point) {
+                if controller.state == .draggingOut, capsule.letsGo(of: point) {
                     // Played whole however fast the tile left; the edge follows it again if it comes back.
                     if !hasLetGo { letGo(of: point) }
                     hasLetGo = true
@@ -165,16 +165,22 @@ struct WormholeView: View {
 
     private var isPhysical: Bool { NotchGeometry.hasPhysicalNotch(info) }
 
+    /// 0 unless the camera is in an island, floating below the edge of the screen.
+    private var islandTop: CGFloat { pixelRounded(NotchGeometry.islandTop(info)) }
+
+    private var capsule: DropOutline { .open.floating(at: islandTop) }
     /// The notch alone, which is what drags find.
-    private var rest: DropOutline { .rest(notch: notch, physical: isPhysical, wing: 0) }
+    private var rest: DropOutline { .rest(notch: notch, physical: isPhysical, top: islandTop, wing: 0) }
     /// The notch with the counter, which is what a drop leaves: its right side is further out.
     private var dormant: DropOutline {
-        .rest(notch: notch, physical: isPhysical, wing: controller.pile.items.isEmpty ? 0 : Self.wingWidth)
+        .rest(notch: notch, physical: isPhysical, top: islandTop, wing: controller.pile.items.isEmpty ? 0 : Self.wingWidth)
     }
 
     private func outline(_ state: WormholeState, isTracking: Bool, approach: CGPoint?) -> DropOutline {
         let isOpen = isSpread && (state == .openPick || state == .draggingOut)
-        let body = isOpen && !reduceMotion ? DropOutline.open : state == .dormant ? dormant : rest
+        let body = isOpen && !reduceMotion ? capsule
+            // Also while it opens: the counter is still fading out.
+            : state == .dormant || state == .openPick ? dormant : rest
         if let gesture { return body.bulging(tip: gesture.tip, depth: gesture.depth, spread: gesture.spread) }
         let pulled = isTracking ? cursor.map { body.pulled(toward: $0, in: state) } : approach.map(body.leaning)
         guard let pulled, pulled != body else { return body.bulging(tip: restTip, depth: 0, spread: 40) }
@@ -182,22 +188,25 @@ struct WormholeView: View {
     }
 
     private func surface(_ state: WormholeState, outline: DropOutline) -> some View {
-        ZStack(alignment: .top) {
-            // Nothing around the notch at rest.
-            liquid(outline, glow: min(1, max(outline.shoulder, outline.depth, 0) / 6))
+        // Nothing around the notch at rest.
+        let glow = min(1, max(outline.shoulder, outline.depth, 0) / 6)
+        return ZStack(alignment: .top) {
+            // At rest an island is all macOS's, which draws its own above every window, unless it holds the counter.
+            liquid(outline, glow: glow).opacity(islandTop > 0 && controller.pile.items.isEmpty ? glow : 1)
             if reduceMotion {
                 // Nothing stretches: the capsule fades in and out, also to receive a drop.
-                liquid(.open, glow: 1).opacity(state == .dormant || state == .attentive ? 0 : 1)
+                liquid(capsule, glow: 1).opacity(state == .dormant || state == .attentive ? 0 : 1)
             }
         }
         .background(alignment: .top) {
-            if state == .attentive || state == .openDrop {
+            if [.attentive, .openDrop, .openWide].contains(state) {
+                let size = state == .attentive ? CGSize(width: max(notch.width, NotchGeometry.virtualSize.width) + 2 * Self.catchMargin, height: Self.catchHeight)
+                    : NotchGeometry.openSize
                 DropTarget(controller: controller)
-                    .frame(width: state == .attentive ? notch.width + 2 * Self.catchMargin : NotchGeometry.openSize.width,
-                           height: state == .attentive ? Self.catchHeight : NotchGeometry.openSize.height)
+                    .frame(maxWidth: state == .openWide ? .infinity : size.width, maxHeight: state == .openWide ? .infinity : size.height)
             }
         }
-        .contentShape(DropShape(outline: reduceMotion && state != .dormant ? .open : outline))
+        .contentShape(DropShape(outline: reduceMotion && state != .dormant ? capsule : outline))
         .contextMenu {
             // Dormant there is nothing to right-click on: the shape is just the notch.
             if state != .dormant {
@@ -246,13 +255,13 @@ struct WormholeView: View {
                 await step(Drop(tip: 0, depth: 46, spread: 44), 90)
                 if !Task.isCancelled { isSpread = true }
             }
-        case .attentive, .openDrop:
+        case .attentive, .openDrop, .openWide:
             stopGesture()
             isSpread = false
         case .dormant:
             isSpread = false
             // After a drop the gesture that swallows or spits it is still playing.
-            if old != .openDrop { stopGesture() }
+            if old != .openDrop && old != .openWide { stopGesture() }
         case .draggingOut:
             stopGesture()
         }
@@ -267,6 +276,8 @@ struct WormholeView: View {
         if new.evict != old.evict && !reduceMotion { evictions += 1 }
         if new.reject != old.reject {
             if old.state == .openDrop { spit() } else { shakes += 1 }
+        } else if old.state == .openWide, added != nil || new.promised != old.promised {
+            swallowFromAfar()
         } else if old.state == .openDrop, added != nil || new.promised != old.promised {
             swallow(added.map(images) ?? [])
         } else if isLate, added != nil || new.files > old.files {
@@ -320,6 +331,18 @@ struct WormholeView: View {
         }
     }
 
+    /// Waits, open, for what macOS flies in from where it was released.
+    private func swallowFromAfar() {
+        guard !reduceMotion else { return arrivals += 1 }
+        let drop = dormant.pulled(toward: cursor ?? mouse(), in: .openWide)
+        play {
+            await step(Drop(tip: drop.tip, depth: drop.depth, spread: drop.spread), 200)
+            await step(Drop(tip: drop.tip, depth: drop.depth + 20, spread: 66), 130)
+            await step(nil, 240)
+            if !Task.isCancelled { await announce() }
+        }
+    }
+
     /// Opens wide and lets go: macOS flies the rejected content back.
     private func spit() {
         shakes += 1
@@ -330,7 +353,7 @@ struct WormholeView: View {
 
     /// The edge clings to the tile that leaves, thins into a neck and springs back.
     private func letGo(of tile: CGPoint) {
-        let tip = DropOutline.open.bulging(toward: tile, depth: 62, spread: 56).tip
+        let tip = capsule.bulging(toward: tile, depth: 62, spread: 56).tip
         play {
             await step(Drop(tip: tip, depth: 62, spread: 56), 110)
             await step(Drop(tip: tip, depth: 80, spread: 38), 90)
@@ -374,7 +397,7 @@ struct WormholeView: View {
                 ZStack { tiles }
                     .transition(reduceMotion ? .opacity : .scale(scale: 0.6, anchor: .top).combined(with: .opacity))
             }
-        case .openDrop:
+        case .openDrop, .openWide:
             if reduceMotion { hint.transition(.opacity) }
         case .dormant, .attentive:
             EmptyView()
@@ -454,14 +477,16 @@ struct WormholeView: View {
             CubicKeyframe(1.35, duration: 0.12)
             SpringKeyframe(1.0, duration: 0.3, spring: .init(duration: 0.3, bounce: 0.3))
         }
-        .frame(width: Self.wingWidth, height: notch.height)
+        .frame(width: Self.wingWidth, height: notch.height - islandTop)
         .background {
             if !isPhysical {
                 UnevenRoundedRectangle(bottomLeadingRadius: Self.wingWidth / 2, bottomTrailingRadius: Self.wingWidth / 2)
                     .fill(.black)
             }
         }
-        .offset(x: (notch.width + Self.wingWidth) / 2)
+        // ponytail: macOS grows its island over the counter while it shows something; past ~70 pt from the center it would
+        // clear it, but float apart from the island the rest of the time.
+        .offset(x: (notch.width + Self.wingWidth) / 2, y: islandTop)
         .opacity(isShown ? 1 : 0)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(count == 1 ? "1 elemento en Wormhole" : "\(count) elementos en Wormhole")

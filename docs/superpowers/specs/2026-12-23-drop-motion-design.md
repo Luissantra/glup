@@ -116,3 +116,19 @@ La gota puede acercarse y rodearlo, pero solo puede taparlo a partir del momento
 - [ ] Monitor sin notch.
 - [ ] "Reducir movimiento" activado.
 - [ ] Consumo de CPU nulo en reposo.
+
+## Agitar para guardar
+
+- Tres cambios de sentido seguidos durante un arrastre hacen de toda la pantalla el destino (`openWide`); otra sacudida lo anula.
+- El archivo no se toma en el momento de agitar, sino al soltar: macOS no deja cancelar el arrastre de otra app, y el archivo acabaría también donde se suelte.
+- Se apaga en Ajustes con "Agitar al arrastrar para guardar".
+
+## Dynamic Island
+
+- Los MacBook Pro nuevos tienen un agujero flotante en vez de notch, y macOS dibuja su isla encima de cualquier ventana.
+- No hay API para distinguirlos: es isla si el hueco mide menos de tres veces su alto, una proporción que no depende del escalado.
+- La forma flota (`DropOutline.top`) a un octavo del alto del hueco, según medidas de terceros en un Mac17,13 (hueco de 59 x 40 pt, isla de unos 60 x 33).
+- En reposo y vacía no se dibuja; con contenido, prolonga la isla por la derecha con el contador.
+- Hacia los lados se alarga entera y solo gotea hacia abajo: es demasiado pequeña para que le salga una gota lateral.
+- Límite conocido: cuando macOS agranda su isla (micrófono, música) tapa el contador.
+- Sin probar en un equipo con isla: solo con una pantalla simulada.

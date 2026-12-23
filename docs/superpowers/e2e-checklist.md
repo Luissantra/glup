@@ -41,3 +41,10 @@
 - [ ] Arrastrar un archivo desde un lateral: la gota sale por ese lado, ancha y pegada al borde superior, y vuelve por él al soltar.
 - [ ] Sacar una miniatura por un lateral de la cápsula: se estira ese lado.
 - [ ] Cambiar "Color del halo" en Ajustes, reiniciar la app y comprobar que se conserva; "Restablecer" vuelve al violeta.
+- [ ] Agitar un archivo lejos del notch y soltarlo: entra en la pila desde cualquier punto de la pantalla, también en pantalla completa.
+- [ ] Agitar dos veces y soltar sobre una carpeta: el archivo va a la carpeta, no a la pila.
+- [ ] Arrastrar con normalidad, con cambios de dirección, no activa el gesto.
+- [ ] Con "Agitar al arrastrar para guardar" apagado, agitar no hace nada.
+- [ ] MacBook Pro con Dynamic Island: en reposo y vacío no se ve nada de Wormhole; con contenido, el contador prolonga la isla.
+- [ ] Dynamic Island: la gota rodea la isla de macOS al arrastrar, se alarga hacia los lados y se abre como cápsula flotante.
+- [ ] Dynamic Island con el micrófono o la música activos: comprobar cuánto tapa la isla de macOS al contador.

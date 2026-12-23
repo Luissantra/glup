@@ -26,6 +26,8 @@ struct GlowColor: RawRepresentable, Equatable {
 struct SettingsView: View {
     @AppStorage("showMenuBarIcon") private var showMenuBarIcon = true
     static let leansKey = "leansTowardCursor"
+    static let shakeKey = "shakeToDrop"
+    @AppStorage(shakeKey) private var shakeToDrop = true
     @AppStorage(leansKey) private var leansTowardCursor = true
     @AppStorage(GlowColor.key) private var glowColor = GlowColor.violet
     @State private var launchAtLogin = false
@@ -37,6 +39,7 @@ struct SettingsView: View {
             KeyboardShortcuts.Recorder("Atajo", name: .toggleWormhole)
             Toggle("Mostrar en la barra de menús", isOn: $showMenuBarIcon)
             Toggle("Acercarse al ratón", isOn: $leansTowardCursor)
+            Toggle("Agitar al arrastrar para guardar", isOn: $shakeToDrop)
             LabeledContent("Color del halo") {
                 if glowColor != .violet { Button("Restablecer") { glowColor = .violet } }
                 ColorPicker("Color del halo", selection: $glowColor.color, supportsOpacity: false).labelsHidden()

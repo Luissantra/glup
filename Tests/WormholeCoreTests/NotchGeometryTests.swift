@@ -14,6 +14,16 @@ import Testing
         #expect(NotchGeometry.notchRect(s) == CGRect(x: 654, y: 950, width: 204, height: 32))
     }
 
+    /// Cutouts reported by a 14" notch and a Dynamic Island, each at two display scalings.
+    @Test(arguments: [(185.0, 32.0, 0.0), (125, 22, 0), (59, 40, 5), (70, 47.5, 5.9375)])
+    func islandIsToldFromNotch(width: Double, height: Double, top: Double) {
+        let s = ScreenInfo(frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+                           auxiliaryTopLeft: CGRect(x: 0, y: 982 - height, width: 756 - width / 2, height: height),
+                           auxiliaryTopRight: CGRect(x: 756 + width / 2, y: 982 - height, width: 756 - width / 2, height: height))
+        #expect(NotchGeometry.islandTop(s) == CGFloat(top))
+        #expect(NotchGeometry.islandTop(Self.virtual) == 0)
+    }
+
     @Test func virtualNotchRect() {
         #expect(!NotchGeometry.hasPhysicalNotch(Self.virtual))
         #expect(NotchGeometry.notchRect(Self.virtual) == CGRect(x: 860, y: 1048, width: 200, height: 32))

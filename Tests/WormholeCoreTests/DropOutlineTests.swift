@@ -5,6 +5,7 @@ import Testing
 struct DropOutlineTests {
     private let notch = CGSize(width: 185, height: 32)
     private var rest: DropOutline { .rest(notch: notch, physical: true, wing: 0) }
+    private let island = DropOutline.rest(notch: CGSize(width: 59, height: 40), physical: true, top: 5, wing: 0)
     private func box(_ o: DropOutline) -> CGRect { o.path(closed: true).boundingBoxOfPath }
 
     @Test func restMatchesTheNotch() {
@@ -25,7 +26,7 @@ struct DropOutlineTests {
         let panel = CGRect(x: -NotchGeometry.panelSize.width / 2, y: 0,
                            width: NotchGeometry.panelSize.width, height: NotchGeometry.panelSize.height)
         for state in [WormholeState.attentive, .openDrop, .draggingOut] {
-            for body in [rest, .open, .rest(notch: NotchGeometry.virtualSize, physical: false, wing: 0)] {
+            for body in [rest, .open, island, .open.floating(at: 5), .rest(notch: NotchGeometry.virtualSize, physical: false, wing: 0)] {
                 for x in stride(from: -900.0, through: 900, by: 50) {
                     for y in stride(from: 0.0, through: 1000, by: 20) {
                         #expect(panel.contains(box(body.pulled(toward: CGPoint(x: x, y: y), in: state))))
@@ -87,6 +88,19 @@ struct DropOutlineTests {
                 for drop in drops where drop.depth >= 6 {
                     #expect(edge.subtracting(drop.path(closed: true)).boundingBoxOfPath.maxY <= 0.01, "\(drop)")
                 }
+            }
+        }
+    }
+
+    @Test func islandFloatsAndWrapsTheOneOfMacOS() {
+        #expect(box(island) == CGRect(x: -29.5, y: 5, width: 59, height: 35))
+        #expect(box(.open.floating(at: 5)) == CGRect(x: -192, y: 5, width: 384, height: 115))
+        // The island macOS draws, 60 x 33 pt, grown by 1 pt.
+        let macOS = CGPath(roundedRect: CGRect(x: -31, y: 5, width: 62, height: 35), cornerWidth: 17.5, cornerHeight: 17.5, transform: nil)
+        for x in stride(from: -300.0, through: 300, by: 20) {
+            for y in stride(from: 5.0, through: 200, by: 15) {
+                let cursor = CGPoint(x: x, y: y), drop = island.pulled(toward: cursor, in: .openDrop)
+                #expect(drop.top > 0 && macOS.subtracting(drop.path(closed: true)).boundingBoxOfPath.width <= 0.1, "\(cursor)")
             }
         }
     }

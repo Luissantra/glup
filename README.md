@@ -19,11 +19,12 @@
 ## Qué hace
 
 - **Guarda lo que sueltas.** Arrastra algo hacia el notch: se estira hacia ello y se lo traga.
+- **Llega aunque el notch te pille lejos.** Agita lo que arrastras y suéltalo donde estés: se va solo al notch.
 - **Lo devuelve donde quieras.** Deja el cursor sobre el notch, se abre, y arrastras cada cosa a su destino.
 - **Mantiene juntos los grupos.** Varios archivos soltados a la vez entran y salen como uno.
 - **Funciona con el teclado.** `⌥ Espacio` lo abre, `⌘V` pega dentro y `Return` copia lo seleccionado.
 - **Conserva los últimos 5 elementos**, también al reiniciar.
-- **Funciona sin notch.** En otros monitores la gota sale del borde superior de la pantalla.
+- **Se adapta a tu pantalla.** En los MacBook Pro con Dynamic Island la gota sale de la isla; en monitores sin notch, sale del borde superior de la pantalla.
 
 Los archivos de tu Mac no se copian ni se mueven: Wormhole solo recuerda dónde están.
 Todo se queda en tu Mac: la app está aislada y no tiene acceso a la red.
@@ -46,6 +47,7 @@ Wormhole no aparece en el Dock: vive en el notch y en la barra de menús.
 | Para | Haz esto |
 |---|---|
 | Guardar | Arrastra hacia el notch y suelta |
+| Guardar desde lejos | Agita mientras arrastras y suelta; agita otra vez para cancelar |
 | Abrir | Deja el cursor sobre el notch, o pulsa `⌥ Espacio` |
 | Sacar | Arrastra la miniatura fuera |
 | Moverte | `←` `→` |
@@ -55,7 +57,7 @@ Wormhole no aparece en el Dock: vive en el notch y en la barra de menús.
 | Descartar | `⌫` |
 | Ajustes | Icono de la barra de menús, o clic derecho en el notch abierto |
 
-En Ajustes puedes cambiar el atajo, el color del halo, si el notch se acerca al ratón y si Wormhole se abre al iniciar sesión.
+En Ajustes puedes cambiar el atajo, el color del halo, si el notch se acerca al ratón, si agitar al arrastrar guarda y si Wormhole se abre al iniciar sesión.
 
 ## Desinstalar
 
