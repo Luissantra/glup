@@ -137,8 +137,8 @@ struct WormholeView: View {
         }
         .onChange(of: outline.tip) { _, tip in restTip = tip }
         .onChange(of: state) { old, new in stateChanged(from: old, to: new) }
-        .onChange(of: showsTiles ? items.flatMap(\.files).map(\.id) : [], initial: true) { _, ids in
-            if !ids.isEmpty { resolveFiles() }
+        .task(id: showsTiles ? items.flatMap(\.files).map(\.id) : []) {
+            if showsTiles { await resolveFiles() }
         }
         .onChange(of: items.map(\.id) + items.flatMap(\.files).map(\.id)) { _, ids in
             let ids = Set(ids)
@@ -525,15 +525,17 @@ struct WormholeView: View {
         .accessibilityHidden(!isShown)
     }
 
-    private func resolveFiles() {
-        var result: [UUID: FileResolution] = [:]
-        var fresh: [UUID: Data] = [:]
-        for file in controller.pile.items.flatMap(\.files) {
-            let resolution = FileReference.resolve(file.bookmark)
-            if case .refreshed(_, let bookmark) = resolution { fresh[file.id] = bookmark }
-            result[file.id] = resolution
-        }
-        controller.pile.updateBookmarks(fresh)
+    /// Away from the main thread: a slow disk would freeze the opening.
+    private func resolveFiles() async {
+        let files = controller.pile.items.flatMap(\.files)
+        guard !files.isEmpty else { return }
+        let result = await Task.detached(priority: .userInitiated) {
+            Dictionary(files.map { ($0.id, FileReference.resolve($0.bookmark)) }) { first, _ in first }
+        }.value
+        guard !Task.isCancelled else { return }
+        controller.pile.updateBookmarks(result.compactMapValues {
+            if case .refreshed(_, let bookmark) = $0 { bookmark } else { nil }
+        })
         resolutions = result
     }
 }

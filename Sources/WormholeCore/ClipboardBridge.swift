@@ -21,25 +21,61 @@ import os
             }
             return files.isEmpty ? nil : PileItem(kind: .files(files))
         }
-        let text = pb.string(forType: .string).flatMap { $0.isEmpty ? nil : $0 }
-        // Text next to an image is the real content (the image is its rendering), unless the pasteboard also carries
-        // a URL: then it is an image from a web page and the text is just its address.
-        if text == nil || pb.availableType(from: [.URL]) != nil, let image = NSImage(pasteboard: pb) {
-            guard let tiff = image.tiffRepresentation,
-                  let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else {
-                log.error("Cannot encode pasteboard image as PNG")
-                return nil
-            }
-            do {
-                return PileItem(kind: .image(fileName: try store.saveImage(png)))
-            } catch {
-                log.error("Cannot save image: \(error.localizedDescription, privacy: .public)")
-                return nil
-            }
-        }
-        if let text { return PileItem(kind: .text(text)) }
+        if let image = image(in: pb) { return save(ownPNG(in: pb) ?? png(from: image), store: store) }
+        if let text = text(in: pb) { return PileItem(kind: .text(text)) }
         let links = (pb.readObjects(forClasses: [NSURL.self]) as? [URL]) ?? []
         return links.isEmpty ? nil : PileItem(kind: .text(links.map(\.absoluteString).joined(separator: "\n")))
+    }
+
+    private static func text(in pb: NSPasteboard) -> String? {
+        pb.string(forType: .string).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    /// Text next to an image is the real content (the image is its rendering), unless the pasteboard also carries
+    /// a URL: then it is an image from a web page and the text is just its address.
+    private static func image(in pb: NSPasteboard) -> NSImage? {
+        guard text(in: pb) == nil || pb.availableType(from: [.URL]) != nil else { return nil }
+        return NSImage(pasteboard: pb)
+    }
+
+    /// The PNG the source app wrote, if any: there is nothing to convert.
+    private static func ownPNG(in pb: NSPasteboard) -> Data? {
+        pb.data(forType: .png).flatMap { NSBitmapImageRep(data: $0) == nil ? nil : $0 }
+    }
+
+    private nonisolated static func png(from image: NSImage?) -> Data? {
+        image?.tiffRepresentation.flatMap(NSBitmapImageRep.init)?.representation(using: .png, properties: [:])
+    }
+
+    private nonisolated static func save(_ png: Data?, store: PileStore) -> PileItem? {
+        guard let png else {
+            log.error("Cannot encode pasteboard image as PNG")
+            return nil
+        }
+        do {
+            return PileItem(kind: .image(fileName: try store.saveImage(png)))
+        } catch {
+            log.error("Cannot save image: \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
+    }
+
+    /// Pixels from which converting an image to PNG would freeze the interface: about 50 ms.
+    static let largeImage = 2_000_000
+
+    /// Converts a large image away from the main thread. Returns false if there is none or `item(from:)` reads it at
+    /// once. Otherwise `onReceived` gets its item, or nil when it cannot be converted.
+    public static func receiveLargeImage(from pb: NSPasteboard, store: PileStore,
+                                         onReceived: @escaping @MainActor (PileItem?) -> Void) -> Bool {
+        guard pb.availableType(from: [.fileURL]) == nil, let image = image(in: pb),
+              image.representations.contains(where: { $0.pixelsWide * $0.pixelsHigh > largeImage }),
+              ownPNG(in: pb) == nil,
+              let type = pb.availableType(from: NSImage.imageTypes.map { NSPasteboard.PasteboardType($0) }),
+              let data = pb.data(forType: type) else { return false }
+        Task {
+            onReceived(await Task.detached(priority: .userInitiated) { save(png(from: NSImage(data: data)), store: store) }.value)
+        }
+        return true
     }
 
     /// Files the source app only writes once dropped (Mail attachments, photos). Works only while handling a drop.

@@ -1,6 +1,6 @@
 import Foundation
 
-public enum FileResolution: Equatable {
+public enum FileResolution: Equatable, Sendable {
     case ok(URL)
     case refreshed(URL, Data)
     case missing

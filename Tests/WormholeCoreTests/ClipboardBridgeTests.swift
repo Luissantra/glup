@@ -60,6 +60,29 @@ import Testing
         pb.releaseGlobally()
     }
 
+    @Test func largeImageArrivesConverted() async throws {
+        let rep = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 2000, pixelsHigh: 1500, bitsPerSample: 8,
+                                                samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        pb.clearContents(); pb.setData(rep.tiffRepresentation, forType: .tiff)
+        let item = await withCheckedContinuation { done in
+            if !ClipboardBridge.receiveLargeImage(from: pb, store: store, onReceived: { done.resume(returning: $0) }) {
+                done.resume(returning: nil)
+            }
+        }
+        guard case .image(let name) = item?.kind else { Issue.record("not an image"); return }
+        let saved = NSBitmapImageRep(data: try Data(contentsOf: store.imagesDirectory.appendingPathComponent(name)))
+        #expect(saved?.pixelsWide == 2000)
+
+        // With a PNG at hand there is nothing to convert: it is stored as it came.
+        let png = try #require(rep.representation(using: .png, properties: [:]))
+        pb.clearContents(); pb.setData(png, forType: .png)
+        #expect(!ClipboardBridge.receiveLargeImage(from: pb, store: store) { _ in })
+        guard case .image(let own) = ClipboardBridge.item(from: pb, store: store)?.kind else { Issue.record("not an image"); return }
+        #expect(try Data(contentsOf: store.imagesDirectory.appendingPathComponent(own)) == png)
+        pb.releaseGlobally()
+    }
+
     @Test func readsText() {
         pb.clearContents(); pb.setString("hola", forType: .string)
         #expect(ClipboardBridge.item(from: pb, store: store)?.kind == .text("hola"))

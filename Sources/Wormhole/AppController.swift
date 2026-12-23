@@ -18,7 +18,7 @@ struct Approach: Equatable {
     private(set) var activeScreen: Int?
     /// Incremented on every rejected drop or paste; `WormholeView` shakes on it.
     private(set) var rejectPulse = 0
-    /// Incremented when a drop only promised its files: there is nothing to show yet.
+    /// Incremented when what was dropped arrives later (promised files, large images): there is nothing to show yet.
     private(set) var promisedPulse = 0
     /// Incremented when a new item pushes the oldest out of the pile.
     private(set) var evictPulse = 0
@@ -40,6 +40,8 @@ struct Approach: Equatable {
     @ObservationIgnored private var previewEnd: Task<Void, Never>?
 
     @ObservationIgnored private var panels: [NotchPanel] = []
+    /// Kept because every mouse move needs them; read again when the screens or the metrics change.
+    @ObservationIgnored private var allScreenInfos: [ScreenInfo] = []
     /// Open next to the cursor since the drag in flight was shaken.
     @ObservationIgnored private var hole: HolePanel?
     @ObservationIgnored private var screenObserver: (any NSObjectProtocol)?
@@ -85,6 +87,7 @@ struct Approach: Equatable {
         let stored = Self.storedMetrics()
         if stored != metrics {
             metrics = stored
+            readScreens()
             layoutPanels(screenInfos())
         }
         if Pref.notchScreenOnly.value != notchScreenOnly {
@@ -115,7 +118,7 @@ struct Approach: Equatable {
             send(.dragShaken)
         } else if state == .attentive {
             // Also on a screen without a wormhole: what falls in it comes out in the notch.
-            let mouse = NSEvent.mouseLocation, infos = allScreenInfos()
+            let mouse = NSEvent.mouseLocation, infos = allScreenInfos
             guard let i = NotchGeometry.screenIndex(containing: mouse, in: infos) else { return }
             hole = HolePanel(near: mouse, on: infos[i], motion: motion, controller: self)
         }
@@ -181,7 +184,17 @@ struct Approach: Equatable {
     }
 
     /// Adds the pasteboard's content to the pile; unsupported content pulses the reject animation instead.
+    /// A large image lands in the pile once it has been converted.
     func accept(_ pasteboard: NSPasteboard) -> Bool {
+        let isConverting = ClipboardBridge.receiveLargeImage(from: pasteboard, store: store) { [weak self] item in
+            guard let self else { return }
+            guard let item else { return self.reject("Image not converted") }
+            self.changePile { self.noteEvicted(self.pile.add(item)) }
+        }
+        if isConverting {
+            promisedPulse += 1
+            return true
+        }
         guard let item = ClipboardBridge.item(from: pasteboard, store: store) else {
             reject("Unsupported pasteboard content")
             return false
@@ -359,11 +372,11 @@ struct Approach: Equatable {
 
     /// The screens with a wormhole; `activeScreen` and the panels go by their index here.
     func screenInfos() -> [ScreenInfo] {
-        NotchGeometry.shown(allScreenInfos(), notchOnly: notchScreenOnly)
+        NotchGeometry.shown(allScreenInfos, notchOnly: notchScreenOnly)
     }
 
-    private func allScreenInfos() -> [ScreenInfo] {
-        NSScreen.screens.map {
+    private func readScreens() {
+        allScreenInfos = NSScreen.screens.map {
             var info = Self.screenInfo($0)
             info.metrics = metrics
             return info
@@ -379,6 +392,7 @@ struct Approach: Equatable {
         dragEndPoll?.invalidate()
         dragEndPoll = nil
         panels.forEach { $0.close() }
+        readScreens()
         panels = screenInfos().indices.map { NotchPanel(screenIndex: $0, controller: self) }
         panels.forEach { $0.orderFrontRegardless() }
         for screen in NSScreen.screens {
