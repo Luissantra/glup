@@ -30,9 +30,11 @@
 - [ ] Revisión visual al píxel del grupo cerrado y abierto, con y sin "Reducir movimiento".
 - [ ] Arrastrar un archivo despacio y rápido hacia el notch, desde ambos lados: la gota lo sigue.
 - [ ] Soltar uno, un grupo y un color no admitido: lo traga, traga en cadena y lo escupe.
-- [ ] Sacar una miniatura: el borde se estira tras ella y se suelta.
+- [ ] Sacar una miniatura, despacio y rápido: el borde se estira tras ella, se estrecha y se suelta.
 - [ ] Cancelar un arrastre a medias: la gota se recoge.
 - [ ] Repetir gestos seguidos sin esperar al rebote.
 - [ ] La gota sobre fondo negro, fondo blanco y pantalla completa.
 - [ ] Un adjunto de Mail soltado llega con el agujero cerrado: bulto y pulso en el contador.
 - [x] Consumo de CPU nulo en reposo (medido en una copia aislada, sin vigilar el cursor).
+- [ ] El borde violeta se ve continuo alrededor del notch físico al estirarse.
+- [ ] El ratón cerca del notch lo atrae; con "Acercarse al ratón" apagado, no.

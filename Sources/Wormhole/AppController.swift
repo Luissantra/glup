@@ -4,6 +4,12 @@ import Observation
 import os
 import WormholeCore
 
+/// `point` is measured from the center of the notch on the top edge, y downwards.
+struct Approach: Equatable {
+    var screen: Int
+    var point: CGPoint
+}
+
 @MainActor @Observable final class AppController {
     let pile: Pile
     let store: PileStore
@@ -18,6 +24,8 @@ import WormholeCore
     private(set) var evictPulse = 0
     /// Screen of the last drop, where what arrives later is announced.
     private(set) var lastDropScreen: Int?
+    /// The bare cursor close to a dormant notch, which leans toward it; nil when it is far or the option is off.
+    var approach: Approach?
     /// Open group and selected tile; back to the pile and its first tile on every opening of the pick row.
     private(set) var row = PickRow()
     /// What the pick row shows: the pile, or the files of the open group as one item each.

@@ -37,6 +37,10 @@ public struct DropOutline: Equatable, Sendable {
 
     /// Distance from the lower edge at which a drag starts pulling it.
     private static let pullReach: CGFloat = 500
+    private static let leanReach: CGFloat = 140
+    /// How much the body outgrows the physical notch on every side while it has a drop: the notch would hide
+    /// stretches of the rim otherwise.
+    private static let clearance: CGFloat = 5
     /// How far past the capsule a tile being taken out stretches the edge before it lets go.
     private static let release: CGFloat = 48
     /// Room kept between the drop and the lower edge of the panel, for the rebound.
@@ -52,18 +56,38 @@ public struct DropOutline: Equatable, Sendable {
         case .openDrop:
             return bulging(x: cursor.x, depth: max(below + 16, 34), spread: 50)
         case .draggingOut:
-            guard below > -20, below < Self.release else { return self }
-            return bulging(x: cursor.x, depth: (below + 20) * 0.5, spread: 34)
+            guard below > -20, !letsGo(of: cursor) else { return self }
+            // Wider than the tile, which covers what is right under the cursor.
+            return bulging(x: cursor.x, depth: (below + 20) * 0.8, spread: 56)
         case .dormant, .openPick:
             return self
         }
     }
 
+    /// A tile being taken out is too far for the edge to keep hold of it.
+    public func letsGo(of cursor: CGPoint) -> Bool {
+        cursor.y - height >= Self.release || cursor.x < left - Self.release || cursor.x > right + Self.release
+    }
+
+    /// The outline at rest reacting to the bare cursor, from closer and less than to a drag.
+    public func leaning(toward cursor: CGPoint) -> DropOutline {
+        let near = 1 - hypot(max(left - cursor.x, cursor.x - right, 0), max(cursor.y - height, 0)) / Self.leanReach
+        return near <= 0 ? self : bulging(x: cursor.x, depth: 16 * near * near, spread: 36)
+    }
+
     /// The same body with a drop, kept under the body and inside the panel.
     public func bulging(x: CGFloat, depth: CGFloat, spread: CGFloat) -> DropOutline {
         var outline = self
+        // Not the capsule, already larger, nor the bare edge of a screen without a notch.
+        if height >= 1, shoulder == 0 {
+            let grown = Self.clearance * min(max(depth / 6, 0), 1)
+            outline.left -= grown
+            outline.right += grown
+            outline.height += grown
+            outline.shoulder = grown
+        }
         outline.tipX = x
-        outline.depth = min(depth, NotchGeometry.panelSize.height - Self.margin - height)
+        outline.depth = min(depth, NotchGeometry.panelSize.height - Self.margin - outline.height)
         outline.spread = spread
         outline.tipX = outline.heldTip
         return outline

@@ -41,7 +41,7 @@ Lo que lo haría fracasar: que el movimiento retrase el trabajo, distraiga mient
 | Un elemento expulsa a otro | Una gota pequeña cae del notch y se desvanece. |
 
 - En pantallas sin notch, la gota sale directamente del borde superior, sin dibujar antes un notch falso.
-- En reposo no se mueve nada.
+- En reposo no se mueve nada, salvo al pasar el ratón cerca si esa opción está activada.
 
 ## Aspecto
 
@@ -59,6 +59,16 @@ Lo que lo haría fracasar: que el movimiento retrase el trabajo, distraiga mient
 - La respuesta a cada gesto dura menos de 400 ms.
 - El rebote posterior se apaga antes de 700 ms y no bloquea nada: se puede volver a arrastrar o abrir en mitad de él.
 - Con "Reducir movimiento" no hay estiramiento, seguimiento, rebote ni gotas: solo fundidos entre reposo, abierto y cerrado.
+
+## Ajustes tras probarla (2026-12-23)
+
+- Al sacar algo, el gesto se dispara al cruzar el borde y se ve entero: se estira, se estrecha y se suelta.
+  Antes dependía de que el cursor pasara despacio, y a velocidad normal no se notaba.
+- El filo y un halo suave son violetas, como el icono, solo mientras está estirada o abierta.
+  Sustituye al filo blanco.
+- Mientras está estirada, la forma sobresale 5 pt del notch físico para que este no tape trozos del borde.
+- El notch se acerca un poco al ratón cuando pasa cerca sin arrastrar nada.
+  Se apaga en Ajustes, en "Acercarse al ratón"; viene activado.
 
 ## Enfoques para construirlo
 

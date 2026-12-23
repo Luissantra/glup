@@ -112,6 +112,15 @@ import WormholeCore
         return NotchGeometry.contains(rect, p) ? i : nil
     }
 
+    private static func approach(of p: CGPoint, screens: [ScreenInfo]) -> Approach? {
+        guard UserDefaults.standard.object(forKey: SettingsView.leansKey) as? Bool ?? true,
+              let i = NotchGeometry.screenIndex(containing: p, in: screens),
+              // Coarse: the outline decides how much it leans, down to nothing.
+              NotchGeometry.contains(NotchGeometry.panelRect(screens[i]), p)
+        else { return nil }
+        return Approach(screen: i, point: NotchGeometry.fromNotch(p, screens[i]))
+    }
+
     /// Called on every opening of the pick row.
     func disarm() { armed = false }
 
@@ -119,6 +128,9 @@ import WormholeCore
     func handle(_ p: CGPoint, dragging: Bool = false) {
         guard let controller else { return }
         let screens = controller.screenInfos()
+        // Compared first: this runs on every mouse move, and each assignment redraws the notch.
+        let approach = dragging || controller.state != .dormant ? nil : Self.approach(of: p, screens: screens)
+        if approach != controller.approach { controller.approach = approach }
         switch controller.state {
         case .dormant:
             guard !dragging, let zone = Self.zone(for: p, screens: screens, pileIsEmpty: controller.pile.items.isEmpty) else {

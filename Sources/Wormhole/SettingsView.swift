@@ -4,6 +4,8 @@ import SwiftUI
 
 struct SettingsView: View {
     @AppStorage("showMenuBarIcon") private var showMenuBarIcon = true
+    static let leansKey = "leansTowardCursor"
+    @AppStorage(leansKey) private var leansTowardCursor = true
     @State private var launchAtLogin = false
     @State private var launchError: String?
     @State private var launchStatus: SMAppService.Status = .notRegistered
@@ -12,6 +14,7 @@ struct SettingsView: View {
         Form {
             KeyboardShortcuts.Recorder("Atajo", name: .toggleWormhole)
             Toggle("Mostrar en la barra de menús", isOn: $showMenuBarIcon)
+            Toggle("Acercarse al ratón", isOn: $leansTowardCursor)
             VStack(alignment: .leading, spacing: 2) {
                 Toggle("Abrir al iniciar sesión", isOn: $launchAtLogin)
                 if let note = launchError ?? (needsApproval ? "Requiere aprobación en Ajustes del Sistema" : nil) {

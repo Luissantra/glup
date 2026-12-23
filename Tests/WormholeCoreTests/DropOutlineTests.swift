@@ -37,7 +37,7 @@ struct DropOutlineTests {
 
     @Test func shallowDropStaysUnderTheBody() {
         let far = rest.pulled(toward: CGPoint(x: 300, y: 400), in: .attentive)
-        #expect(far.depth > 0 && box(far).maxX <= box(rest).maxX + 1)
+        #expect(far.depth > 0 && far.right < rest.right + 1 && box(far).maxX <= far.right + far.shoulder)
         // The capsule closes with the tip still where the tile left it.
         var closing = DropOutline.open.bulging(x: 180, depth: -2, spread: 40)
         closing.left = -92; closing.right = 92; closing.height = 40
@@ -67,5 +67,36 @@ struct DropOutlineTests {
         #expect(depth(70) == 0)
         #expect(depth(150) > depth(125))
         #expect(depth(220) == 0)
+        let letsGo = { (x: CGFloat, y: CGFloat) in DropOutline.open.letsGo(of: CGPoint(x: x, y: y)) }
+        #expect(!letsGo(0, 70) && !letsGo(0, 150))
+        #expect(letsGo(0, 220) && letsGo(300, 70) && letsGo(-300, 70))
+    }
+
+    /// Otherwise the notch hides stretches of the rim, which then looks broken.
+    @Test func stretchedShapeSurroundsThePhysicalNotch() {
+        // The notch grown by 1 pt, with corners as tight as the real ones.
+        let edge = CGPath(roundedRect: CGRect(x: -93.5, y: -40, width: 187, height: 73), cornerWidth: 9, cornerHeight: 9, transform: nil)
+        for wing in [0.0, 28] {
+            let body = DropOutline.rest(notch: notch, physical: true, wing: wing)
+            for x in stride(from: -300.0, through: 300, by: 20) {
+                var drops = [body.leaning(toward: CGPoint(x: x, y: 34)), body.bulging(x: x, depth: 9, spread: 24)]
+                for y in stride(from: 20.0, through: 200, by: 20) {
+                    drops.append(body.pulled(toward: CGPoint(x: x, y: y), in: .attentive))
+                    drops.append(body.pulled(toward: CGPoint(x: x, y: y), in: .openDrop))
+                }
+                for drop in drops where drop.depth >= 6 {
+                    #expect(edge.subtracting(drop.path(closed: true)).boundingBoxOfPath.maxY <= 0.01, "\(drop)")
+                }
+            }
+        }
+    }
+
+    @Test func leansOnlyTowardACloseCursor() {
+        let depth = { (x: CGFloat, y: CGFloat) in rest.leaning(toward: CGPoint(x: x, y: y)).depth }
+        #expect(depth(0, 40) > depth(0, 90) && depth(0, 90) > 0)
+        #expect(rest.leaning(toward: CGPoint(x: 0, y: 300)) == rest)
+        #expect(rest.leaning(toward: CGPoint(x: 400, y: 10)) == rest)
+        // Less than for a drag: nothing is being offered.
+        #expect(depth(0, 40) < rest.pulled(toward: CGPoint(x: 0, y: 40), in: .attentive).depth)
     }
 }
