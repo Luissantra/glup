@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wormhole: un agujero en el notch de tu Mac</title>
+<meta name="description" content="Suelta archivos, imágenes y texto en el notch y recógelos después. Para macOS 15 o posterior, con Apple Silicon.">
+<meta name="theme-color" content="#d9d2ff">
+<meta property="og:title" content="Wormhole: un agujero en el notch de tu Mac">
+<meta property="og:description" content="Esta página también tiene uno. La app está dentro: sácala.">
+<link rel="icon" href="images/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Recursive:wght,CASL,MONO@300..1000,0..1,0..1&display=swap">
+<style>
+:root {
+  --lilac: #a99aff; --mist: #d9d2ff; --violet: #5438db; --black: #000; --white: #fff;
+  --halo: #f1edff; --s: 1; --pad: clamp(1.25rem, 3vw, 3rem);
+}
+* { box-sizing: border-box; margin: 0; }
+html { scroll-behavior: smooth; scroll-padding-top: 3rem; background: var(--lilac); }
+body { font: 420 1.0625rem/1.55 Recursive, system-ui, sans-serif; color: var(--black); overflow-x: clip; }
+a { color: inherit; text-underline-offset: .2em; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+h1, h2 { font-variation-settings: "MONO" 1, "CASL" 0; font-weight: 900; letter-spacing: -.045em; text-wrap: balance;
+  transition: font-variation-settings .45s; }
+h2 { font-size: clamp(2.1rem, 5.2vw, 4.75rem); line-height: .98; }
+/* Las letras se ablandan mientras el agujero tira de algo. */
+.pulling h1 { font-variation-settings: "MONO" 1, "CASL" 1; }
+p { max-width: 58ch; text-wrap: pretty; }
+code, kbd, output, .mono { font-family: Recursive, ui-monospace, monospace; font-variation-settings: "MONO" 1; }
+[hidden] { display: none !important; }
+
+/* Barra de menús */
+.bar { position: fixed; inset: 0 0 auto; z-index: 50; height: 32px; padding: 0 var(--pad); display: flex; justify-content: space-between;
+  background: var(--mist); font-size: .875rem; font-weight: 500; }
+.bar > * { display: flex; gap: 1.25rem; align-items: stretch; }
+.bar a, .bar time { display: flex; align-items: center; text-decoration: none; white-space: nowrap; }
+.bar a:hover { text-decoration: underline; }
+.bar a:focus-visible { outline-offset: -3px; }
+.bar .name { font-weight: 800; }
+.bar time { font-variant-numeric: tabular-nums; }
+
+/* El agujero: todo en puntos de la app, escalado con --s en pantallas estrechas. */
+#hole { position: fixed; z-index: 60; top: 0; left: 50%; width: 600px; height: 216px; margin-left: -300px;
+  transform: scale(var(--s)); transform-origin: top; pointer-events: none; color: rgb(255 255 255 / .85); }
+#hole > svg { position: absolute; inset: 0; width: 600px; height: 216px; overflow: visible; }
+.halo { fill: none; stroke: var(--halo); stroke-width: 5; filter: blur(6px); }
+.rim { fill: none; stroke: var(--halo); stroke-width: 1; stroke-opacity: .7; }
+#hit { position: absolute; left: 192px; width: 244px; height: 40px; pointer-events: auto; cursor: default; }
+#hit:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; border-radius: 0 0 20px 20px; }
+#badge { position: absolute; left: 400px; width: 28px; height: 32px; display: flex; gap: 3px; align-items: center; justify-content: center;
+  font-size: 11px; font-variant-numeric: tabular-nums; transition: opacity .2s; }
+#badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+#tray { position: absolute; inset: 0; padding: 32px 108px 0; height: 120px; display: flex; gap: 8px; align-items: center; justify-content: center;
+  opacity: 0; visibility: hidden; transform: scale(.6); transform-origin: top; transition: .2s; }
+.spread #tray { transition: .2s, visibility 0s; opacity: 1; visibility: visible; transform: none; pointer-events: auto; }
+.spread #hit { pointer-events: none; }
+.spread #badge, .pulling #badge { opacity: 0; }
+#tray .empty { font-size: 12px; opacity: .6; }
+.tile { width: 68px; display: grid; justify-items: center; gap: 4px; font-size: 10px; line-height: 1.2; touch-action: none; cursor: grab; }
+.tile:focus { outline: none; }
+.tile:focus .face, .tile:hover .face { box-shadow: 0 0 0 1.5px #fff; }
+.tile .face { border-radius: 8px; }
+.tile .label { max-width: 76px; letter-spacing: -.03em; }
+.label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Cosas que se pueden tragar */
+.face { position: relative; width: 56px; height: 56px; display: grid; }
+.face > svg, .face > img { width: 100%; height: 100%; object-fit: contain; border-radius: 8px; display: block; -webkit-user-drag: none; }
+.note { padding: 6px; border-radius: 8px; background: #26242e; color: #fff; font-size: 9px; line-height: 1.25; text-align: left; overflow: hidden; overflow-wrap: anywhere; }
+.group::before, .group::after { content: ""; position: absolute; z-index: -1; border-radius: 7px; border: 1px solid #000; }
+.group { isolation: isolate; padding: 4px 8px 4px 0; }
+.group::before { inset: 7px 4px 7px 12px; background: #858093; }
+.group::after { inset: 10px 0 10px 12px; background: #5d586b; z-index: -2; }
+.count { position: absolute; right: 0; bottom: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #fff; color: #000;
+  outline: 1px solid #000; font-size: 10px; line-height: 16px; font-weight: 700; text-align: center; }
+.obj { position: absolute; z-index: 10; width: 104px; margin: -38px 0 0 -52px; display: grid; justify-items: center; gap: 6px; font-size: .8125rem; font-weight: 550;
+  line-height: 1.2; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.obj .face { width: 76px; height: 76px; }
+.obj .note { font-size: 12px; }
+.obj .label { padding: 1px 6px; border-radius: 5px; background: var(--mist); color: #000; }
+.obj.drag { position: fixed; z-index: 70; cursor: grabbing; }
+.obj.home { transition: left .35s, top .35s; }
+
+/* Portada */
+.hero { min-height: max(100svh, 600px); padding: 0 var(--pad) clamp(1.5rem, 4svh, 2.75rem); display: flex; flex-direction: column; justify-content: flex-end; }
+h1 { font-size: min(14.4vw, 23svh); line-height: .86; word-spacing: -.1em; margin-left: -.04em; padding-top: 41svh; }
+.lead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 1.5rem 3rem; margin-top: clamp(1.5rem, 4.5svh, 2.75rem); }
+.lead p { font-size: 1.1875rem; line-height: 1.45; max-width: 50ch; }
+.get { display: grid; gap: .6rem; font-size: .9375rem; }
+/* El botón tiene la forma del notch. */
+.cta { display: inline-block; padding: 1rem 1.75rem 1.1rem; background: var(--black); color: var(--white); font-size: 1.1875rem; font-weight: 700;
+  text-decoration: none; text-align: center; border-radius: 0 0 20px 20px; transition: padding .25s cubic-bezier(.3, 1.8, .5, 1); }
+.cta:hover { padding-bottom: 1.5rem; }
+.cta:focus-visible { outline-color: var(--black); }
+
+/* Por dentro */
+.inside { background: var(--violet); color: var(--white); }
+#lab { display: block; width: 100%; height: clamp(300px, 36vw, 620px); touch-action: pan-y; cursor: crosshair; }
+#lab .dots { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; }
+#lab .arms { fill: none; stroke: var(--lilac); stroke-width: .8; }
+#lab .ends { fill: none; stroke: var(--lilac); stroke-width: 5; stroke-linecap: round; }
+.cols { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 2rem 5vw; padding: 1rem var(--pad) clamp(4rem, 9vw, 8rem); }
+.cols p + p, .cols h2 + p { margin-top: 1.25rem; }
+.dials { align-self: end; display: grid; gap: 1rem; }
+output { display: grid; grid-template-columns: repeat(2, 1fr); gap: .15rem 2rem; font-size: 1.0625rem; font-variant-numeric: tabular-nums; }
+output span { display: flex; justify-content: space-between; }
+output b { font-weight: 800; }
+.tools { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: center; }
+.tools label { display: flex; gap: .6rem; align-items: center; cursor: pointer; }
+.tools input { width: 44px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; }
+.plain { min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: .25em; }
+
+/* Teclado y permisos */
+.dark { background: var(--black); color: var(--white); padding: clamp(4rem, 9vw, 8rem) 0 0; }
+.dark .cols { padding-block: 0 clamp(4rem, 8vw, 7rem); align-items: start; }
+.dark .cols:last-child { padding-bottom: 1rem; }
+.keys { display: grid; gap: .5rem; }
+.keys div { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.keys dd { display: flex; gap: .35rem; }
+kbd { min-width: 2.75rem; height: 2.75rem; padding: 0 .8rem; display: grid; place-items: center; border-radius: 9px; font-size: 1rem; font-weight: 650;
+  background: #2a2350; box-shadow: inset 0 -3px 0 #4a3d92; transition: .12s; }
+kbd.on { background: var(--lilac); color: #000; box-shadow: none; transform: translateY(2px); }
+.perms { width: 100%; border-collapse: collapse; font-size: .875rem; line-height: 1.4; }
+.perms td { padding: .6rem 0; vertical-align: top; overflow-wrap: anywhere; }
+.perms td + td { padding-left: 1rem; text-align: right; white-space: nowrap; font-weight: 800; }
+.perms .no { color: var(--lilac); }
+.cmd { display: block; margin-top: 1.25rem; font-size: .875rem; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+
+/* El icono de la app, a sangre, con el botón en el lugar de la gota. */
+.icon { position: relative; height: clamp(440px, 56vw, 860px); background: linear-gradient(#ae9cff, var(--violet)); }
+.icon svg { display: block; width: 100%; height: 60%; }
+.dot { --d: clamp(148px, 17vw, 240px); position: absolute; left: 50%; bottom: 3%; width: var(--d); height: var(--d); margin-left: calc(var(--d) / -2); border-radius: 50%;
+  display: grid; place-content: center; text-align: center; background: var(--white); color: #000; text-decoration: none; font-weight: 800;
+  font-size: clamp(1.125rem, 1.7vw, 1.5rem); line-height: 1.2; transition: transform .4s cubic-bezier(.3, 1.8, .5, 1); }
+.dot:hover { transform: translateY(-14px) scale(1.04, 1.1); }
+.dot:focus-visible { outline-color: #fff; }
+.install { background: var(--violet); color: var(--white); padding-top: clamp(3rem, 7vw, 6rem); }
+.install { min-height: calc(100svh - 7rem); }
+.install ol { padding-left: 1.6rem; display: grid; gap: 1rem; align-content: start; }
+.install li::marker { font-weight: 800; }
+footer { display: flex; flex-wrap: wrap; gap: .5rem 2rem; align-items: center; padding: 1rem var(--pad) 1.5rem; background: var(--violet); color: #fff; }
+footer .plain { margin-right: auto; }
+
+#void { position: fixed; z-index: -1; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1.5rem; padding: var(--pad); text-align: center; }
+#say { position: fixed; z-index: 80; left: 50%; top: calc(140px * var(--s)); translate: -50% 0; width: max-content; max-width: calc(100vw - 2rem); padding: .7rem 1.2rem; border-radius: 14px;
+  background: #000; color: #fff; box-shadow: 0 0 0 1px var(--halo); font-size: .9375rem; opacity: 0; transition: opacity .2s; pointer-events: none; }
+#say.on { opacity: 1; }
+
+@media (max-width: 900px) {
+  .bar .far { display: none; }
+  .cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  h1 { font-size: 14.2vw; padding-top: 52svh; }
+  .bar { padding: 0 .5rem; font-size: .75rem; }
+  .cta { display: block; }
+  .get { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before { transition-duration: .01ms !important; }
+}
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <nav aria-label="Principal">
+    <a class="name" href="#inicio">Wormhole</a>
+    <a class="far" href="#dentro">Por dentro</a>
+    <a class="far" href="#teclado">Teclado</a>
+    <a class="far" href="#instalar">Instalar</a>
+  </nav>
+  <div><a data-get href="https://github.com/Luissantra/wormhole/releases/latest/download/Wormhole.dmg">Descargar</a><time class="far"></time></div>
+</header>
+
+<div id="hole">
+  <svg aria-hidden="true"><path class="halo"/><path class="fill" d="M200 0V12A20 20 0 0 0 220 32H380A20 20 0 0 0 400 12V0Z"/><path class="rim"/><path id="pour"/></svg>
+  <script>
+    // La página empieza dentro del agujero: negro hasta que el líquido se recoge en el notch.
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !location.hash)
+      document.querySelector('#pour').setAttribute('d', 'M-4000 0H4600V4000H-4000Z')
+  </script>
+  <button id="hit" aria-label="Abrir el agujero" aria-expanded="false" aria-controls="tray"></button>
+  <div id="badge" aria-hidden="true"></div>
+  <div id="tray" role="group" aria-label="Contenido del agujero"></div>
+</div>
+
+<div id="page">
+  <main>
+    <section class="hero" id="inicio">
+      <h1>Tu Mac tiene un&nbsp;agujero.</h1>
+      <div class="lead">
+        <p>Wormhole convierte el notch en un sitio donde soltar archivos, imágenes y texto para recogerlos después. Esta página también lo tiene, ahí arriba. Arrástrale algo. La app está dentro: puedes sacarla tú.</p>
+        <div class="get">
+          <a class="cta" data-get href="https://github.com/Luissantra/wormhole/releases/latest/download/Wormhole.dmg">Descargar para macOS</a>
+          <span>macOS 15 o posterior, con Apple Silicon</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="inside" id="dentro">
+      <svg id="lab" viewBox="0 0 600 216" preserveAspectRatio="xMidYMin slice" role="img" aria-label="La forma del notch ampliada, con los puntos que la dibujan. Se estira hacia el cursor.">
+        <path class="halo"/><path class="fill"/><path class="rim"/><path class="arms"/><path class="ends"/><path class="dots"/>
+      </svg>
+      <div class="cols">
+        <div>
+          <h2>Todo es una sola curva</h2>
+          <p>En reposo coincide con el notch píxel a píxel. Si le acercas algo, le sale una gota por el punto más cercano. Al abrirse, se extiende hasta ser la cápsula que guarda tus cosas. Es siempre la misma forma, descrita con siete números.</p>
+          <p>Lo que mueves aquí es la geometría de la app, portada de Swift a JavaScript. En reposo no se redibuja nada.</p>
+        </div>
+        <div class="dials">
+          <output id="nums" aria-live="off"></output>
+          <div class="tools">
+            <button class="plain" id="morph" aria-pressed="false">Abrir la cápsula</button>
+            <label>Color del halo <input type="color" id="tint" value="#f1edff"></label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="dark" id="teclado">
+      <div class="cols">
+        <div>
+          <h2>También va con&nbsp;teclado</h2>
+          <p>Los atajos de la app funcionan en esta página. Abre el agujero y muévete por lo que hay dentro sin tocar el ratón.</p>
+        </div>
+        <dl class="keys">
+          <div><dt>Abrir o cerrar</dt><dd><kbd data-k="Alt">⌥</kbd><kbd data-k="Space">Espacio</kbd></dd></div>
+          <div><dt>Moverte</dt><dd><kbd data-k="ArrowLeft">←</kbd><kbd data-k="ArrowRight">→</kbd></dd></div>
+          <div><dt>Copiar y cerrar</dt><dd><kbd data-k="Enter">Return</kbd></dd></div>
+          <div><dt>Guardar el portapapeles</dt><dd><kbd data-k="Meta">⌘</kbd><kbd data-k="KeyV">V</kbd></dd></div>
+          <div><dt>Descartar</dt><dd><kbd data-k="Backspace">⌫</kbd></dd></div>
+        </dl>
+      </div>
+      <div class="cols">
+        <div>
+          <h2>No puede conectarse a&nbsp;internet</h2>
+          <p>Estos son todos los permisos que Wormhole le pide a macOS. El de red no está, así que el sistema bloquearía cualquier conexión.</p>
+          <p>Tus archivos tampoco se copian ni se mueven: la app solo recuerda dónde están.</p>
+        </div>
+        <div>
+          <table class="perms mono">
+            <tr><td>app-sandbox</td><td>sí</td></tr>
+            <tr><td>files.bookmarks.app-scope</td><td>sí</td></tr>
+            <tr><td>files.user-selected.read-only</td><td>sí</td></tr>
+            <tr class="no"><td>network.client</td><td>no está</td></tr>
+          </table>
+          <p style="margin-top:1.25rem">Compruébalo tú cuando la instales:</p>
+          <code class="cmd">codesign -d --entitlements - /Applications/Wormhole.app</code>
+        </div>
+      </div>
+    </section>
+
+    <section class="icon" aria-label="Descargar">
+      <svg viewBox="0 0 1024 640" preserveAspectRatio="none" aria-hidden="true"><path d="M0 -2H1024V210C735 210 745 640 512 640S289 210 0 210Z"/></svg>
+      <a class="dot" data-get href="https://github.com/Luissantra/wormhole/releases/latest/download/Wormhole.dmg">Descargar<br>Wormhole</a>
+    </section>
+
+    <section class="install" id="instalar">
+      <div class="cols">
+        <div>
+          <h2>La primera vez, macOS te pedirá permiso</h2>
+          <p>Wormhole no está notarizada por Apple, y por eso el sistema avisa de que no puede verificarla. Solo tienes que autorizarla una vez.</p>
+          <p>Después no la busques en el Dock: vive en el notch y en la barra de menús. Si tu pantalla no tiene notch, la gota sale del borde superior.</p>
+        </div>
+        <ol>
+          <li>Abre <b>Wormhole.dmg</b> y arrastra Wormhole a Aplicaciones.</li>
+          <li>Abre Wormhole y cierra el aviso.</li>
+          <li>Ve a Ajustes del Sistema &gt; Privacidad y seguridad y baja hasta el aviso sobre Wormhole.</li>
+          <li>Pulsa <b>Abrir igualmente</b>.</li>
+        </ol>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <button class="plain" id="eat">Meter esta página en el agujero</button>
+    <a href="https://github.com/Luissantra/wormhole">Código en GitHub</a>
+  </footer>
+</div>
+
+<div id="void" hidden>
+  <h2>Ya solo queda la&nbsp;app.</h2>
+  <a class="cta" data-get href="https://github.com/Luissantra/wormhole/releases/latest/download/Wormhole.dmg">Descargar para macOS</a>
+  <button class="plain" id="back">Sacar la página</button>
+</div>
+<div id="say" role="status"></div>
+
+<script>
+const $ = s => document.querySelector(s), root = document.documentElement
+const clamp = (v, a, b) => Math.min(Math.max(v, a), b), sleep = ms => new Promise(r => setTimeout(r, ms))
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+
+// ---------- Geometría: port de Sources/WormholeCore/DropOutline.swift (siempre con notch) ----------
+const NOTCH = { w: 200, h: 32 }, PANEL = { w: 600, h: 216 }, CLEARANCE = 5, MARGIN = 14, FLARE = 12
+const KEYS = ['left', 'right', 'height', 'shoulder', 'tip', 'depth', 'spread']
+
+class Outline {
+  constructor(p) { Object.assign(this, { left: 0, right: 0, height: 0, shoulder: 0, tip: 0, depth: 0, spread: 40 }, p) }
+
+  pulled(c, state) {
+    const gap = this.gap(c)
+    if (state === 'attentive') {
+      const near = 1 - Math.max(gap, 0) / 500
+      return near <= 0 ? this : this.toward(c, 34 * near * near, 40)
+    }
+    if (state === 'openDrop') return this.toward(c, Math.max(gap + 16, 34), 50)
+    if (state === 'draggingOut' && gap > -20 && !this.letsGo(c)) return this.toward(c, (gap + 20) * .8, 56)
+    return this
+  }
+  letsGo(c) { return this.gap(c) >= 48 }
+  leaning(c) {
+    const near = 1 - Math.max(this.gap(c), 0) / 140
+    return near <= 0 ? this : this.toward(c, 16 * near * near, 36)
+  }
+  toward(c, depth, spread) { return this.at(this.at(0, depth, spread).tipToward(c), depth, spread) }
+  at(tip, depth, spread) {
+    const o = new Outline(this)
+    if (this.shoulder === 0) {
+      const grown = CLEARANCE * clamp(depth / 6, 0, 1)
+      o.left -= grown; o.right += grown; o.height += grown; o.shoulder = grown
+    }
+    o.spread = spread; o.tip = tip; o.tip = o.heldTip
+    const from = o.edge(o.tip), way = o.direction
+    o.depth = Math.min(depth, (PANEL.h - MARGIN - from.y) / Math.max(way.y, .001),
+      (PANEL.w / 2 - MARGIN - FLARE - Math.abs(from.x)) / Math.max(Math.abs(way.x), .001))
+    return o
+  }
+  gap(p) {
+    const x = Math.max(this.left - p.x, p.x - this.right), y = p.y - this.height
+    return x <= 0 && y <= 0 ? Math.max(x, y) : Math.hypot(Math.max(x, 0), Math.max(y, 0))
+  }
+
+  get corner() { return Math.max(0, Math.min(20, this.height, (this.right - this.left) / 2)) }
+  lengths(side) {
+    const c = this.corner
+    return { flat: (side > 0 ? this.right : -this.left) - c, arc: c * Math.PI / 2, up: Math.max(this.height - c - this.shoulder, 0) }
+  }
+  highest(side) { const { flat, arc, up } = this.lengths(side); return flat + arc + up - Math.min(this.spread, (arc + up) / 2) }
+  turn(side) { const { flat, arc } = this.lengths(side); return Math.max(Math.min(arc, this.highest(side) - flat), .001) }
+  get heldTip() { return Math.min(Math.max(this.tip, -this.highest(-1)), this.highest(1)) }
+  tipToward(p) {
+    const side = p.x < (this.left + this.right) / 2 ? -1 : 1, { flat, arc } = this.lengths(side), x = p.x * side, base = this.height - this.corner
+    if (x <= flat && this.height - p.y <= flat + this.corner - x) return p.x
+    if (x > flat && p.y > base) return side * (flat + this.turn(side) * Math.atan2(x - flat, p.y - base) / (Math.PI / 2))
+    return side * (flat + arc + base - p.y)
+  }
+  get direction() {
+    const side = this.heldTip < 0 ? -1 : 1
+    const a = clamp((Math.abs(this.heldTip) - this.lengths(side).flat) / this.turn(side), 0, 1) * Math.PI / 2
+    return { x: side * Math.sin(a), y: Math.cos(a) }
+  }
+  edge(s) {
+    const side = s < 0 ? -1 : 1, { flat, arc } = this.lengths(side), past = Math.abs(s) - flat, c = this.corner
+    if (past <= 0) return { x: s, y: this.height }
+    if (past < arc) return { x: side * (flat + c * Math.sin(past / c)), y: this.height - c + c * Math.cos(past / c) }
+    return { x: side * (flat + c), y: this.height - c - (past - arc) }
+  }
+  get reach() { return 2.2 * this.spread }
+
+  topPush(side) {
+    const { flat, arc, up } = this.lengths(side), way = this.direction.x
+    if (way * side <= 0 || this.depth <= 0) return 0
+    const near = Math.max(1 - (flat + arc + up - Math.abs(this.heldTip)) / this.reach, 0)
+    return this.depth * way ** 3 * near * near * (3 - 2 * near)
+  }
+  joint(side) {
+    const { flat, arc, up } = this.lengths(side), wanted = side * this.heldTip + this.reach
+    if (wanted <= flat) return wanted
+    const low = flat + arc * Math.min((wanted - flat) / this.reach, 1), high = Math.min(wanted, flat + arc + up)
+    return Math.max(low + (high - low) * Math.abs(this.direction.x), side * this.heldTip + 1)
+  }
+  dropPoints(from, to, pushL, pushR, arms) {
+    const { spread, depth } = this, tip = this.heldTip, way = this.direction, base = this.edge(tip)
+    const head = { x: base.x + way.x * depth, y: base.y + way.y * depth }
+    const round = clamp(depth / 24, 0, 1), sideways = Math.abs(way.x), room = Math.min(spread, tip < 0 ? tip - from : to - tip)
+    const half = (end, push) => {
+      const isUpper = Math.abs(end) > Math.abs(tip) && end * tip > 0
+      const width = spread + ((isUpper ? room * .8 : spread * .6) - spread) * sideways
+      const length = Math.max(Math.abs(tip - end), .001), toTip = tip < end ? -1 : 1
+      const joint = moved(this.edge(end), push), ahead = moved(this.edge(end + toTip * Math.min(.5, length)), push)
+      const step = Math.max(Math.hypot(ahead.x - joint.x, ahead.y - joint.y), .001)
+      const leave = { x: joint.x + (ahead.x - joint.x) / step * length / 2, y: joint.y + (ahead.y - joint.y) / step * length / 2 }
+      const arrive = { x: head.x - toTip * way.y * width, y: head.y + toTip * way.x * width }
+      arms?.push([joint, leave], [arrive, head])
+      return Array.from({ length: 41 }, (_, i) => {
+        const t = i / 40, u = 1 - t, ease = t * t * (3 - 2 * t), swell = depth * ease
+        const p = moved(this.edge(end + toTip * length * t), push * (1 - ease))
+        const mix = k => (p[k] + way[k] * swell) * (1 - round)
+          + (u * u * u * joint[k] + 3 * u * u * t * leave[k] + 3 * u * t * t * arrive[k] + t * t * t * head[k]) * round
+        return { x: mix('x'), y: mix('y') }
+      })
+    }
+    return [...half(from, pushL), ...half(to, pushR).reverse()]
+  }
+  /// `d` sin cerrar (el filo), los puntos y los tiradores. `ox` coloca el centro del notch.
+  path(ox = 300, arms) {
+    const { left, right, height, shoulder: sh, corner: r } = this, X = x => (x + ox).toFixed(2), P = p => X(p.x) + ' ' + p.y.toFixed(2)
+    if (Math.abs(this.depth) <= .1) {
+      const points = [{ x: left, y: sh }, { x: left, y: height - r }, { x: left + r, y: height }, { x: right - r, y: height }, { x: right, y: height - r }, { x: right, y: sh }]
+      const [a, b, c, d, e, f] = points
+      return { points, d: `M${X(left - sh)} 0Q${X(left)} 0 ${P(a)}L${P(b)}A${r} ${r} 0 0 0 ${P(c)}L${P(d)}A${r} ${r} 0 0 0 ${P(e)}L${P(f)}Q${X(right)} 0 ${X(right + sh)} 0` }
+    }
+    const [start, end] = [-1, 1].map(s => { const { flat, arc, up } = this.lengths(s); return s * (flat + arc + up) })
+    const from = -this.joint(-1), to = this.joint(1), pl = this.topPush(-1), pr = this.topPush(1)
+    const points = [...span(start, from).map(s => moved(this.edge(s), pl)), ...this.dropPoints(from, to, pl, pr, arms),
+      ...span(to, end).map(s => moved(this.edge(s), pr))]
+    const top = (side, push) => push + side * (sh + Math.min(Math.abs(push) / 4, FLARE))
+    return { points, d: `M${X(left + top(-1, pl))} 0Q${X(left + pl)} 0 ${X(left + pl)} ${sh.toFixed(2)}L${points.map(P).join('L')}Q${X(right + pr)} 0 ${X(right + top(1, pr))} 0` }
+  }
+}
+const moved = (p, dx) => ({ x: p.x + dx, y: p.y })
+const span = (a, b) => { const n = Math.max(Math.trunc((b - a) / 1.5), 1); return Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n) }
+const OPEN = new Outline({ left: -192, right: 192, height: 120, shoulder: 12 })
+const rest = (wing = 0) => new Outline({ left: -NOTCH.w / 2, right: NOTCH.w / 2 + wing, height: NOTCH.h })
+
+// ---------- Muelles: los de WormholeView.swift ----------
+const spring = (duration, damping) => ({ k: (2 * Math.PI / duration) ** 2, c: 4 * Math.PI * damping / duration })
+const SETTLE = spring(.38, .7), FOLLOW = spring(.2, .72), SNAP = spring(.16, .9)
+
+class Liquid {
+  constructor(outline, draw) { this.now = new Outline(outline); this.v = Object.fromEntries(KEYS.map(k => [k, 0])); this.draw = draw; this.goal = this.now }
+  to(goal, spring) {
+    if (Math.abs(this.now.depth) < 1) { this.now.tip = goal.tip; this.v.tip = 0 }  // la gota nace donde toca, no llega resbalando
+    this.goal = goal; this.spring = spring
+    if (still) { this.now = new Outline(goal); return this.draw(this.now) }
+    if (!this.running) { this.running = true; this.last = performance.now(); requestAnimationFrame(t => this.tick(t)) }
+  }
+  tick(t) {
+    let dt = Math.min(Math.max(t - this.last, 0) / 1000, .05), moving = false; this.last = t
+    for (; dt > 0; dt -= 1 / 480) {
+      const h = Math.min(dt, 1 / 480)
+      for (const k of KEYS) {
+        this.v[k] += (this.spring.k * (this.goal[k] - this.now[k]) - this.spring.c * this.v[k]) * h
+        this.now[k] += this.v[k] * h
+      }
+    }
+    for (const k of KEYS) if (Math.abs(this.goal[k] - this.now[k]) > .05 || Math.abs(this.v[k]) > 1) moving = true
+    if (!moving) this.now = new Outline(this.goal)
+    this.now.shoulder = Math.max(this.now.shoulder, 0); this.now.height = Math.max(this.now.height, 1)
+    this.draw(this.now)
+    this.running = moving
+    if (moving) requestAnimationFrame(t => this.tick(t))
+  }
+}
+const paint = (svg, o, d) => {
+  const glow = clamp(Math.max(o.shoulder, o.depth) / 6, 0, 1), [halo, fill, rim] = svg.children
+  halo.setAttribute('d', d); fill.setAttribute('d', d + 'Z'); rim.setAttribute('d', d)
+  halo.style.opacity = glow * .9; rim.style.opacity = glow
+}
+
+// ---------- Cosas ----------
+const picture = (a, b, c) => `<svg viewBox="0 0 76 76"><defs><linearGradient id="g${a}" x2="0" y2="1"><stop stop-color="#${a}"/><stop offset="1" stop-color="#${b}"/></linearGradient></defs><rect y="8" width="76" height="60" rx="3" fill="url(#g${a})"/><circle cx="54" cy="25" r="7" fill="#fff" opacity=".9"/><path d="M0 60 22 36 40 54 54 42 76 60V65a3 3 0 0 1-3 3H3a3 3 0 0 1-3-3Z" fill="#${c}"/></svg>`
+const html = s => () => Object.assign(document.createElement('div'), { className: 'face', innerHTML: s })
+const note = text => () => {
+  const f = html('<div class="note"></div>')(); f.firstChild.textContent = text.trim().slice(0, 80); return f
+}
+const group = (face, n) => () => {
+  const f = face(); f.classList.add('group'); f.append(Object.assign(document.createElement('span'), { className: 'count', textContent: n })); return f
+}
+const page = '<svg viewBox="0 0 76 76"><path d="M14 4h34l14 14v54H14Z" fill="#fff"/><path d="M48 4v14h14Z" fill="#c9c3dd"/><path d="M22 30h32M22 38h32M22 46h20" stroke="#8a84a0" stroke-width="3"/><path d="M42 60h12" stroke="#5438db" stroke-width="5"/></svg>'
+const DMG = { kind: 'dmg', name: 'Wormhole.dmg', face: html('<img src="images/icon.png" alt="" draggable="false">') }
+const PAGE = { kind: 'page', name: 'Esta página', face: html('<svg viewBox="0 0 76 76"><rect y="10" width="76" height="56" rx="5" fill="#a99aff"/><path d="M26 10h24v4a5 5 0 0 1-5 5H31a5 5 0 0 1-5-5Z"/><path d="M7 38h52M7 48h42" stroke="#000" stroke-width="7"/></svg>') }
+const things = [
+  { name: 'atardecer.png', face: html(picture('ffb070', 'c8385a', '8b2a4c')), at: [14, 21], small: [18, 20] },
+  { name: 'Texto', kind: 'text', text: 'Pilas, leche y pan para el sábado', face: note('Pilas, leche y pan para el sábado'), at: [31, 32], small: [50, 27] },
+  { name: '3 fotos', n: 3, face: group(html(picture('66c5ff', '2b56b8', '1d3f86')), 3), at: [69, 30], small: [82, 20] },
+  { name: 'factura.pdf', face: html(page), at: [84, 17], small: [27, 42] },
+  { name: 'Un color', kind: 'color', face: html('<svg viewBox="0 0 76 76"><circle cx="38" cy="38" r="26" fill="#ff5c38" stroke="#fff" stroke-width="4"/></svg>'), at: [93, 35], small: [74, 41] },
+]
+
+// ---------- Estado: el de WormholeState.swift ----------
+let pile = [DMG], state = 'dormant', spread = false, cursor = null, gesture = null, run = 0, restTip = 0, dwell, focusBack, shut = false
+const hole = $('#hole'), tray = $('#tray'), hit = $('#hit'), svg = $('#hole > svg')
+let scale = 1
+const fit = () => { scale = Math.min(1, innerWidth / 412); root.style.setProperty('--s', scale) }
+const inHole = e => ({ x: (e.clientX - root.clientWidth / 2) / scale, y: e.clientY / scale })
+const dormant = () => rest(pile.length ? 28 : 0)
+const isOpen = () => state === 'openPick' || state === 'draggingOut'
+
+const drop = new Liquid(dormant(), o => { paint(svg, o, o.path().d) })
+
+function aimAt() {
+  const body = still ? (state === 'dormant' || state === 'attentive' ? dormant() : OPEN) : spread && isOpen() ? OPEN : state === 'dormant' ? dormant() : rest()
+  if (still) return drop.to(body)
+  if (gesture) return drop.to(body.at(gesture.tip, gesture.depth, gesture.spread), SNAP)
+  const to = !cursor ? body : state === 'dormant' ? body.leaning(cursor) : body.pulled(cursor, state)
+  if (to === body) return drop.to(body.at(restTip, 0, 40), SETTLE)
+  restTip = to.tip
+  drop.to(to, FOLLOW)
+}
+function set(next) {
+  if (state === next) return
+  state = next
+  if (!isOpen()) spread = false
+  root.classList.toggle('pulling', state === 'attentive' || state === 'openDrop')
+  hole.classList.toggle('spread', spread)
+  hit.setAttribute('aria-expanded', isOpen())
+  aimAt()
+}
+/// Un gesto de una vez; el siguiente lo sustituye.
+async function play(steps) {
+  const id = ++run
+  await steps(async (g, ms) => { if (id !== run) return; gesture = g; if (g) restTip = g.tip; aimAt(); await sleep(ms) })
+  if (id === run) { gesture = null; aimAt() }
+}
+const halt = () => { run++; gesture = null }
+
+async function openHole() {
+  if (state !== 'dormant') return
+  halt(); fill(); set('openPick')
+  const id = run + 1
+  if (!still) await play(step => step({ tip: 0, depth: 46, spread: 44 }, 90))
+  if (state !== 'openPick' || (!still && id !== run)) return
+  spread = true; hole.classList.add('spread'); aimAt()
+}
+function closeHole() {
+  if (state !== 'openPick') return
+  halt(); set('dormant'); shut = true  // no se reabre hasta que el ratón se aparte
+  if (tray.contains(document.activeElement)) (focusBack ?? hit).focus({ preventScroll: true })
+  focusBack = null
+}
+async function openByKey() {
+  if (state === 'openPick') return closeHole()
+  focusBack = document.activeElement
+  await openHole()
+  tray.querySelector('.tile')?.focus({ preventScroll: true })
+}
+
+function fill() {
+  $('#badge').textContent = pile.length || ''
+  $('#badge').hidden = !pile.length
+  tray.replaceChildren(...pile.map(item => {
+    const tile = document.createElement('button')
+    tile.className = 'tile'
+    tile.append(item.face(), Object.assign(document.createElement('span'), { className: 'label', textContent: item.name }))
+    tile.item = item
+    if (item.kind === 'dmg') tile.setAttribute('aria-label', 'Descargar Wormhole.dmg')
+    if (item.kind === 'page') tile.setAttribute('aria-label', 'Sacar la página')
+    tile.onpointerdown = e => drag(e, item, tile)
+    tile.onclick = e => { if (!tile.dragged) use(item, e.detail === 0) }
+    return tile
+  }))
+  if (!pile.length) tray.append(Object.assign(document.createElement('span'), { className: 'empty', textContent: 'Suelta aquí' }))
+}
+/// Clic o Return sobre una miniatura.
+function use(item, byKey) {
+  if (item.kind === 'dmg') { closeHole(); return get.click() }
+  if (item.kind === 'page') return spitPage()
+  if (!byKey) return
+  navigator.clipboard?.writeText(item.text ?? item.name).then(() => say(`Copiado: ${item.name}`), () => say('El navegador no deja copiar aquí'))
+  closeHole()
+}
+function take(item) { pile = pile.filter(i => i !== item); fill() }
+
+const get = $('.hero [data-get]')
+document.querySelectorAll('[data-get]').forEach(a => a.addEventListener('click', () => {
+  say('Descargando Wormhole.dmg')
+  if (!$('#page').hidden) $('#instalar').scrollIntoView()
+}))
+
+let sayTimer
+function say(text) {
+  $('#say').textContent = text; $('#say').classList.add('on')
+  clearTimeout(sayTimer); sayTimer = setTimeout(() => $('#say').classList.remove('on'), 4200)
+}
+
+let taught = false
+function keep(item, at, faces = []) {
+  pile.push(item)
+  if (pile.length > 5) {
+    const out = pile.find(i => i !== DMG && i !== PAGE)
+    take(out); put(out)
+    say(`Caben cinco cosas: ha salido ${out.name}`)
+  } else {
+    say(`Guardado: ${item.name}.${taught ? '' : ' Pasa por el notch para recuperarlo.'}`); taught = true
+  }
+  fill()
+  if (still) { set('dormant'); return aimAt() }
+  const from = dormant().pulled(at, 'openDrop'), depth = from.depth + 20
+  faces.forEach((f, i) => {
+    f.style.cssText = `position:fixed;z-index:59;left:${at.x * scale + root.clientWidth / 2 - 38}px;top:${at.y * scale - 38}px;width:76px;height:76px;pointer-events:none`
+    document.body.append(f)
+    f.animate([{ transform: 'scale(.85)' }, { transform: `translate(${-at.x * scale * 2 / 3}px, ${(12 - at.y) * scale}px) rotate(25deg) scale(.1)`, opacity: 0 }],
+      { duration: 220, delay: 40 + 80 * i, easing: 'ease-in', fill: 'both' }).onfinish = () => f.remove()
+  })
+  halt(); set('dormant')
+  play(async step => {
+    await step({ tip: from.tip, depth, spread: 62 }, 130)
+    for (let i = 1; i < faces.length; i++) {
+      await step({ tip: from.tip, depth: depth * .7, spread: 50 }, 40)
+      await step({ tip: from.tip, depth: depth * .9, spread: 58 }, 40)
+    }
+    await step(null, 240)
+    $('#badge').animate([{ scale: 1 }, { scale: 1.35, offset: .3 }, { scale: 1 }], 420)
+    await step({ tip: NOTCH.w / 2, depth: 9, spread: 24 }, 110)
+  })
+}
+function reject(at) {
+  say('Un color no entra: solo archivos, imágenes y texto')
+  const from = dormant().pulled(at, 'openDrop')
+  halt(); set('dormant')
+  if (still) return
+  hole.animate(Array.from({ length: 19 }, (_, i) => ({ translate: `${6 * Math.sin(i / 18 * 6 * Math.PI)}px 0` })), 360)
+  play(step => step({ tip: from.tip, depth: from.depth + 8, spread: 70 }, 110))
+}
+
+// ---------- Arrastrar dentro de la página ----------
+function put(item, x, y) {
+  const el = document.createElement('button')
+  el.className = 'obj'
+  el.append(item.face(), Object.assign(document.createElement('span'), { className: 'label', textContent: item.name }))
+  el.setAttribute('aria-label', `${item.name}: guardar en el agujero`)
+  el.item = item
+  const [hx, hy] = (innerWidth <= 600 ? item.small : item.at) ?? [50, 36]
+  el.style.left = x ?? hx + '%'; el.style.top = y ?? hy + 'svh'
+  el.onpointerdown = e => drag(e, item, el)
+  el.onclick = e => {  // con teclado, Return lo mete
+    if (e.detail !== 0) return
+    if (item.kind === 'color') return reject({ x: 0, y: 60 })
+    el.remove(); keep(item, { x: 0, y: 60 }, [item.face()]); hit.focus({ preventScroll: true })
+  }
+  $('#page').append(el)
+  return el
+}
+
+/// Qué ve el agujero de un arrastre que pasa por `p`.
+function near(p) {
+  cursor = p
+  const inside = state === 'openDrop' ? Math.abs(p.x) < 192 && p.y < 120 : Math.abs(p.x) < NOTCH.w / 2 + 24 && p.y < 80
+  const next = inside ? 'openDrop' : 'attentive'
+  if (next !== state) { halt(); set(next) } else aimAt()
+}
+
+function drag(e, item, source) {
+  if (e.button || !e.isPrimary) return
+  const fromPile = source.classList.contains('tile'), x0 = e.clientX, y0 = e.clientY, home = [source.style.left, source.style.top]
+  let el = null, dx = 0, dy = 0, freed = false
+  source.dragged = false
+  const move = e => {
+    if (!el) {
+      if (Math.hypot(e.clientX - x0, e.clientY - y0) < 4) return
+      source.dragged = true
+      if (fromPile) {
+        el = put(item); if (item === PAGE) document.body.append(el)
+        source.style.visibility = 'hidden'; halt(); set('draggingOut')
+      } else {
+        el = source
+        const r = el.getBoundingClientRect(); dx = r.left + 52 - x0; dy = r.top + 38 - y0
+      }
+      el.classList.remove('home'); el.classList.add('drag')
+    }
+    el.style.left = e.clientX + dx + 'px'; el.style.top = e.clientY + dy + 'px'
+    const p = inHole(e)
+    if (!fromPile) return near(p)
+    if (OPEN.letsGo(p)) {
+      cursor = null
+      if (!freed) {  // el borde se aferra, se estrecha y suelta
+        freed = true
+        const tip = OPEN.toward(p, 62, 56).tip
+        play(async step => { await step({ tip, depth: 62, spread: 56 }, 110); await step({ tip, depth: 80, spread: 38 }, 90) })
+      }
+    } else { freed = false; cursor = p; aimAt() }
+  }
+  const end = e => {
+    removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end)
+    if (!el) return
+    const p = inHole(e), cancelled = e.type === 'pointercancel'
+    el.classList.remove('drag')
+    const land = () => {
+      const r = $('#page').getBoundingClientRect()
+      el.style.left = (e.clientX + dx - r.left) / r.width * 100 + '%'; el.style.top = e.clientY + dy - r.top + 'px'
+    }
+    if (fromPile) {
+      cursor = null
+      const out = !cancelled && OPEN.gap(p) > 0
+      if (!out || item === PAGE || $('#page').hidden) el.remove(); else land()
+      if (out && item !== PAGE && !$('#page').hidden) take(item); else fill()
+      set('dormant')
+      if (out && item === DMG) get.click()
+      if (out && item === PAGE) spitPage()
+      return
+    }
+    const inside = state === 'openDrop' && !cancelled
+    if (inside && item.kind !== 'color') {
+      el.remove(); keep(item, p, Array.from({ length: item.n ?? 1 }, item.face))
+    } else if (inside) {
+      land(); el.offsetWidth; el.classList.add('home'); [el.style.left, el.style.top] = home; reject(p)
+    } else { land(); set('dormant') }
+    cursor = null; aimAt()
+  }
+  addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end)
+}
+
+// ---------- Archivos y texto de fuera: se quedan en el navegador ----------
+function wrap(files, text) {
+  if (files.length) {
+    const [first] = files, src = first.type.startsWith('image/') && URL.createObjectURL(first)
+    const one = src ? () => { const f = html('<img alt="" draggable="false">')(); f.firstChild.src = src; return f } : html(page)
+    return { name: files.length > 1 ? `${files.length} archivos` : first.name, n: Math.min(files.length, 3), face: files.length > 1 ? group(one, files.length) : one }
+  }
+  if (text?.trim()) return { name: 'Texto', kind: 'text', text, face: note(text) }
+}
+addEventListener('dragover', e => { e.preventDefault(); near(inHole(e)) })
+addEventListener('dragleave', e => { if (!e.relatedTarget) { cursor = null; halt(); set('dormant') } })
+addEventListener('drop', e => {
+  e.preventDefault()
+  const p = inHole(e), item = wrap([...e.dataTransfer.files], e.dataTransfer.getData('text/plain'))
+  if (state === 'openDrop' && item) keep(item, p, Array.from({ length: item.n ?? 1 }, item.face)); else set('dormant')
+  cursor = null; aimAt()
+})
+addEventListener('dragend', () => { cursor = null; if (state === 'attentive' || state === 'openDrop') set('dormant') })
+addEventListener('paste', e => {
+  if (state !== 'openPick') return
+  const item = wrap([...e.clipboardData.files], e.clipboardData.getData('text/plain'))
+  if (item) { e.preventDefault(); closeHole(); keep(item, { x: 0, y: 60 }) }
+})
+
+// ---------- Ratón y teclado ----------
+addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse' || e.buttons) return
+  const p = inHole(e)
+  if (rest(28).gap(p) > 8) shut = false
+  if (state === 'dormant') { cursor = p.y < 260 ? p : null; if (cursor || drop.goal.depth) aimAt() }
+  else if (state === 'openPick' && spread && !hole.contains(document.activeElement) && OPEN.gap(p) > 16) { cursor = null; closeHole() }
+})
+root.addEventListener('mouseleave', () => { if (state === 'dormant') { cursor = null; aimAt() } })
+hit.onpointerenter = e => { if (e.pointerType === 'mouse' && !e.buttons && !shut) dwell = setTimeout(openHole, 120) }
+hit.onpointerleave = () => clearTimeout(dwell)
+hit.onclick = e => { clearTimeout(dwell); e.detail === 0 ? openByKey() : openHole() }
+addEventListener('pointerdown', e => { if (state === 'openPick' && OPEN.gap(inHole(e)) > 0) closeHole() })
+
+const lit = (e, on) => document.querySelectorAll(`kbd[data-k="${e.code}"], kbd[data-k="${e.key}"]`).forEach(k => k.classList.toggle('on', on))
+addEventListener('keydown', e => {
+  lit(e, true)
+  if (e.altKey && e.code === 'Space') { e.preventDefault(); if (!e.repeat) openByKey(); return }
+  if (state !== 'openPick') return
+  const tiles = [...tray.querySelectorAll('.tile')], i = tiles.indexOf(document.activeElement)
+  if (e.key === 'Escape') closeHole()
+  else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    e.preventDefault(); tiles[clamp(i + (e.key === 'ArrowRight' ? 1 : -1), 0, tiles.length - 1)]?.focus()
+  } else if (e.key === 'Backspace' && tiles[i]) {
+    const { item } = tiles[i]
+    if (item === PAGE) return spitPage()
+    take(item); put(item); say(`Descartado: ${item.name}`); tray.querySelectorAll('.tile')[Math.max(i - 1, 0)]?.focus()
+  }
+})
+addEventListener('keyup', e => { lit(e, false); if (e.key === 'Meta') document.querySelectorAll('kbd.on').forEach(k => k.classList.remove('on')) })
+addEventListener('blur', () => document.querySelectorAll('kbd.on').forEach(k => k.classList.remove('on')))
+
+// ---------- Por dentro ----------
+const lab = $('#lab'), idle = rest().toward({ x: 58, y: 120 }, 74, 50)
+let morphed = false
+const big = new Liquid(idle, o => {
+  const arms = [], { d, points } = o.path(300, arms), at = p => `${(p.x + 300).toFixed(1)} ${p.y.toFixed(1)}`
+  paint(lab, o, d)
+  const [, , , lines, ends, dots] = lab.children
+  lines.setAttribute('d', arms.map(([a, b]) => `M${at(a)}L${at(b)}`).join(''))
+  ends.setAttribute('d', arms.map(([a, b]) => `M${at(a)}h.01M${at(b)}h.01`).join(''))
+  dots.setAttribute('d', points.filter((_, i) => points.length < 9 || i % 3 === 0).map(p => `M${at(p)}h.01`).join(''))
+  $('#nums').innerHTML = KEYS.map(k => `<span>${k}<b>${o[k].toFixed(1)}</b></span>`).join('')
+})
+big.draw(idle)
+const body = () => morphed ? OPEN : rest()
+lab.onpointermove = e => {
+  const r = lab.getBoundingClientRect(), k = Math.max(r.width / PANEL.w, r.height / PANEL.h)
+  const p = { x: (e.clientX - r.left - r.width / 2) / k, y: (e.clientY - r.top) / k }
+  big.to(morphed ? OPEN.toward(p, clamp(OPEN.gap(p) + 16, 0, 80), 56) : rest().pulled(p, 'openDrop'), FOLLOW)
+}
+lab.onpointerleave = () => big.to(morphed ? OPEN : idle, SETTLE)
+$('#morph').onclick = e => {
+  morphed = !morphed
+  e.target.textContent = morphed ? 'Volver al notch' : 'Abrir la cápsula'; e.target.setAttribute('aria-pressed', morphed)
+  big.to(body().at(big.now.tip, 0, 40), SETTLE)
+}
+$('#tint').oninput = e => root.style.setProperty('--halo', e.target.value)
+
+// ---------- Tragarse la página ----------
+let scrolled = 0
+const fold = () => {
+  const p = $('#page'), h = p.offsetHeight
+  p.style.transformOrigin = `50% ${scrolled + 16}px`
+  return [{ transform: 'none', clipPath: `inset(${scrolled}px 0px ${h - scrolled - innerHeight}px 0px round 0px)` },
+    { transform: 'rotate(7deg) scale(.02)', clipPath: `inset(${scrolled}px 0px ${h - scrolled - innerHeight}px 0px round 400px)` }]
+}
+$('#eat').onclick = async () => {
+  if (state !== 'dormant' || pile.includes(PAGE)) return
+  const p = $('#page')
+  scrolled = scrollY; $('#void').hidden = false
+  if (!still) {
+    play(step => step({ tip: 0, depth: 130, spread: 84 }, 620))
+    p.style.pointerEvents = 'none'
+    await p.animate(fold(), { duration: 620, easing: 'cubic-bezier(.6, 0, .85, .25)' }).finished
+    p.style.pointerEvents = ''
+  }
+  p.hidden = true; $('.bar nav').style.visibility = 'hidden'
+  keep(PAGE, { x: 0, y: 60 }); $('#back').focus({ preventScroll: true })
+}
+async function spitPage() {
+  const p = $('#page')
+  if (!p.hidden) return
+  closeHole(); take(PAGE)
+  p.hidden = false; $('.bar nav').style.visibility = ''
+  scrollTo({ top: scrolled, behavior: 'instant' })
+  if (!still) {
+    play(step => step({ tip: 0, depth: 90, spread: 70 }, 200))
+    await p.animate(fold().reverse(), { duration: 560, easing: 'cubic-bezier(.15, .8, .3, 1)' }).finished
+  }
+  $('#void').hidden = true; aimAt()
+  $('#eat').focus({ preventScroll: true })
+}
+$('#back').onclick = spitPage
+
+// ---------- Arranque ----------
+const clock = () => { document.querySelector('time').textContent = new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }) }
+clock(); setInterval(clock, 10000)
+addEventListener('resize', fit); fit(); fill()
+things.forEach(t => put(t))
+drop.draw(dormant())
+if (!still && !location.hash) {
+  // Del negro completo al notch, con la misma curva que el icono.
+  const W = innerWidth / scale / 2, H = innerHeight / scale, t0 = performance.now(), mix = (a, b, t) => a + (b - a) * t
+  const pour = t => {
+    const k = clamp((t - t0 - 150) / 1000, 0, 1), up = 1 - (1 - k) ** 3, y = mix(H + 20, -2, Math.min(up * 1.25, 1)), w = mix(W * 1.7, 90, up ** 2)
+    const tip = Math.max(mix(H * 1.35, 30, up), y)
+    $('#pour').setAttribute('d', k === 1 ? '' : `M-4000 -2H4600V${y}H${300 + w}C${300 + w * .4355} ${y} ${300 + w * .455} ${tip} 300 ${tip}S${300 - w * .4355} ${y} ${300 - w} ${y}H-4000Z`)
+    if (k < 1) requestAnimationFrame(pour)
+    else if (state === 'dormant') play(step => step({ tip: 0, depth: 58, spread: 52 }, 130))
+  }
+  requestAnimationFrame(pour)
+}
+</script>
+</body>
+</html>
