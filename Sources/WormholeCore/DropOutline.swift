@@ -1,8 +1,8 @@
 import CoreGraphics
 import Foundation
 
-/// The black shape, in every state: a body hanging from the top edge of the screen whose lower edge can bulge into a
-/// drop. Origin at the center of the notch, on the top edge; y grows downwards.
+/// The black shape, in every state: a body hanging from the top edge of the screen whose edge can bulge into a drop,
+/// downwards or sideways. Origin at the center of the notch, on the top edge; y grows downwards.
 public struct DropOutline: Equatable, Sendable {
     public var left: CGFloat
     public var right: CGFloat
@@ -10,18 +10,19 @@ public struct DropOutline: Equatable, Sendable {
     public var height: CGFloat
     /// Radius of the concave curves joining the body to the top edge.
     public var shoulder: CGFloat = 0
-    /// The drop: where its tip is, how far it hangs below the body (negative dents it) and half its width at the tip.
-    public var tipX: CGFloat = 0
+    /// The drop: where on the edge it comes out, how far it goes (negative dents the body) and half its width at the tip.
+    /// `tip` runs along the edge from below the notch, up the right side when positive and up the left when negative.
+    public var tip: CGFloat = 0
     public var depth: CGFloat = 0
     public var spread: CGFloat = 40
 
     public init(left: CGFloat, right: CGFloat, height: CGFloat, shoulder: CGFloat = 0,
-                tipX: CGFloat = 0, depth: CGFloat = 0, spread: CGFloat = 40) {
+                tip: CGFloat = 0, depth: CGFloat = 0, spread: CGFloat = 40) {
         self.left = left
         self.right = right
         self.height = height
         self.shoulder = shoulder
-        self.tipX = tipX
+        self.tip = tip
         self.depth = depth
         self.spread = spread
     }
@@ -43,40 +44,47 @@ public struct DropOutline: Equatable, Sendable {
     private static let clearance: CGFloat = 5
     /// How far past the capsule a tile being taken out stretches the edge before it lets go.
     private static let release: CGFloat = 48
-    /// Room kept between the drop and the lower edge of the panel, for the rebound.
-    private static let margin: CGFloat = 8
+    /// Room kept between the drop and the edges of the panel, for the rebound and the halo.
+    private static let margin: CGFloat = 14
+    /// How much more the curve joining the body to the top edge opens where a sideways drop pushes it.
+    private static let flare: CGFloat = 12
 
     /// The outline reacting to the cursor of a drag; unchanged when the state has none or it is out of reach.
     public func pulled(toward cursor: CGPoint, in state: WormholeState) -> DropOutline {
-        let below = cursor.y - height
+        let gap = gap(to: cursor)
         switch state {
         case .attentive:
-            let near = 1 - hypot(max(abs(cursor.x) - right, 0), max(below, 0)) / Self.pullReach
-            return near <= 0 ? self : bulging(x: cursor.x, depth: 34 * near * near, spread: 40)
+            let near = 1 - max(gap, 0) / Self.pullReach
+            return near <= 0 ? self : bulging(toward: cursor, depth: 34 * near * near, spread: 40)
         case .openDrop:
-            return bulging(x: cursor.x, depth: max(below + 16, 34), spread: 50)
+            // From the bare edge of a screen the drop comes out right above the cursor.
+            return bulging(toward: cursor, depth: max((height < 1 ? cursor.y : gap) + 16, 34), spread: 50)
         case .draggingOut:
-            guard below > -20, !letsGo(of: cursor) else { return self }
+            guard gap > -20, !letsGo(of: cursor) else { return self }
             // Wider than the tile, which covers what is right under the cursor.
-            return bulging(x: cursor.x, depth: (below + 20) * 0.8, spread: 56)
+            return bulging(toward: cursor, depth: (gap + 20) * 0.8, spread: 56)
         case .dormant, .openPick:
             return self
         }
     }
 
     /// A tile being taken out is too far for the edge to keep hold of it.
-    public func letsGo(of cursor: CGPoint) -> Bool {
-        cursor.y - height >= Self.release || cursor.x < left - Self.release || cursor.x > right + Self.release
-    }
+    public func letsGo(of cursor: CGPoint) -> Bool { gap(to: cursor) >= Self.release }
 
     /// The outline at rest reacting to the bare cursor, from closer and less than to a drag.
     public func leaning(toward cursor: CGPoint) -> DropOutline {
-        let near = 1 - hypot(max(left - cursor.x, cursor.x - right, 0), max(cursor.y - height, 0)) / Self.leanReach
-        return near <= 0 ? self : bulging(x: cursor.x, depth: 16 * near * near, spread: 36)
+        let near = 1 - max(gap(to: cursor), 0) / Self.leanReach
+        return near <= 0 ? self : bulging(toward: cursor, depth: 16 * near * near, spread: 36)
     }
 
-    /// The same body with a drop, kept under the body and inside the panel.
-    public func bulging(x: CGFloat, depth: CGFloat, spread: CGFloat) -> DropOutline {
+    /// The same body with a drop coming out where the cursor is closest.
+    public func bulging(toward cursor: CGPoint, depth: CGFloat, spread: CGFloat) -> DropOutline {
+        let outline = bulging(tip: 0, depth: depth, spread: spread)
+        return bulging(tip: outline.tip(toward: cursor), depth: depth, spread: spread)
+    }
+
+    /// The same body with a drop, kept inside the panel.
+    public func bulging(tip: CGFloat, depth: CGFloat, spread: CGFloat) -> DropOutline {
         var outline = self
         // Not the capsule, already larger, nor the bare edge of a screen without a notch.
         if height >= 1, shoulder == 0 {
@@ -86,78 +94,160 @@ public struct DropOutline: Equatable, Sendable {
             outline.height += grown
             outline.shoulder = grown
         }
-        outline.tipX = x
-        outline.depth = min(depth, NotchGeometry.panelSize.height - Self.margin - outline.height)
         outline.spread = spread
-        outline.tipX = outline.heldTip
+        outline.tip = tip
+        outline.tip = outline.heldTip
+        let from = outline.edge(at: outline.tip), way = outline.direction
+        outline.depth = min(depth, (NotchGeometry.panelSize.height - Self.margin - from.y) / max(way.dy, 0.001),
+                            (NotchGeometry.panelSize.width / 2 - Self.margin - Self.flare - abs(from.x)) / max(abs(way.dx), 0.001))
         return outline
     }
 
-    /// Half the width of the drop where it joins the body.
-    private var reach: CGFloat { 2.2 * spread }
-
-    /// 0 for a shallow drop, 1 for one deep enough to hang past the sides.
-    private var hang: CGFloat { min(max(depth / 40, 0), 1) }
-
-    /// `tipX` held under the body, also while the body shrinks. Only a deep drop may hang past the sides, from the
-    /// corner; a shallow one would stick out as a spike.
-    private var heldTip: CGFloat {
-        let half = NotchGeometry.panelSize.width / 2 - 1
-        guard height >= 1 else { return min(max(tipX, reach - half), half - reach) }
-        let overhang = (corner + 16) * hang - corner
-        return min(max(tipX, left - overhang, spread - half), right + overhang, half - spread)
+    /// Distance from the body to a point; negative inside, to the closest edge.
+    private func gap(to p: CGPoint) -> CGFloat {
+        let x = max(left - p.x, p.x - right), y = p.y - height
+        return x <= 0 && y <= 0 ? max(x, y) : hypot(max(x, 0), max(y, 0))
     }
 
+    // MARK: Along the edge
+
     private var corner: CGFloat { max(0, min(20, height, (right - left) / 2)) }
+    /// Without a notch the drop hangs from the edge of the screen, anywhere in the panel.
+    private var isBare: Bool { height < 1 }
+
+    /// Lengths of the edge on one side (1 right, -1 left), from below the notch to the top of the screen.
+    private func lengths(_ side: CGFloat) -> (flat: CGFloat, arc: CGFloat, up: CGFloat) {
+        if isBare { return (NotchGeometry.panelSize.width / 2 - 1, 0, 0) }
+        return ((side > 0 ? right : -left) - corner, corner * .pi / 2, max(height - corner - shoulder, 0))
+    }
+
+    /// The highest a tip goes on one side: the drop needs room to join the body before the top of the screen.
+    private func highest(_ side: CGFloat) -> CGFloat {
+        let (flat, arc, up) = lengths(side)
+        return isBare ? flat - reach : flat + arc + up - min(spread, (arc + up) / 2)
+    }
+
+    /// Tip positions, from the end of the flat edge, over which the drop turns from downwards to sideways.
+    private func turn(_ side: CGFloat) -> CGFloat { max(min(lengths(side).arc, highest(side) - lengths(side).flat), 0.001) }
+
+    /// `tip` kept on the edge also while the body shrinks.
+    private var heldTip: CGFloat { min(max(tip, -highest(-1)), highest(1)) }
+
+    private func tip(toward p: CGPoint) -> CGFloat {
+        if isBare { return p.x }
+        let side: CGFloat = p.x < (left + right) / 2 ? -1 : 1
+        let (flat, arc, _) = lengths(side), x = p.x * side, base = height - corner
+        if x <= flat, height - p.y <= flat + corner - x { return p.x }
+        if x > flat, p.y > base { return side * (flat + turn(side) * atan2(x - flat, p.y - base) / (.pi / 2)) }
+        return side * (flat + arc + base - p.y)
+    }
+
+    /// Where the drop goes: down from the lower edge, sideways from the sides.
+    private var direction: CGVector {
+        let side: CGFloat = heldTip < 0 ? -1 : 1
+        let angle = min(max((abs(heldTip) - lengths(side).flat) / turn(side), 0), 1) * .pi / 2
+        return isBare ? CGVector(dx: 0, dy: 1) : CGVector(dx: side * sin(angle), dy: cos(angle))
+    }
+
+    /// The point of the body `s` along its edge.
+    private func edge(at s: CGFloat) -> CGPoint {
+        let side: CGFloat = s < 0 ? -1 : 1, (flat, arc, _) = lengths(side), past = abs(s) - flat
+        if past <= 0 { return CGPoint(x: s, y: height) }
+        if past < arc {
+            return CGPoint(x: side * (flat + corner * sin(past / corner)), y: height - corner + corner * cos(past / corner))
+        }
+        return CGPoint(x: side * (flat + corner), y: height - corner - (past - arc))
+    }
+
+    /// Length of the edge the drop takes on each side of its tip, where there is room.
+    private var reach: CGFloat { 2.2 * spread }
 
     /// `closed: false` leaves out the top edge, for drawing the rim.
     public func path(closed: Bool) -> CGPath {
         let path = CGMutablePath(), r = corner
-        path.move(to: CGPoint(x: left - shoulder, y: 0))
-        path.addQuadCurve(to: CGPoint(x: left, y: shoulder), control: CGPoint(x: left, y: 0))
-        path.addLine(to: CGPoint(x: left, y: height - r))
         if abs(depth) > 0.1 {
-            // Flat at the tip and tangent to the body where it joins it, so it reads as one liquid mass.
-            let tip = CGPoint(x: heldTip, y: height + depth)
-            let half = NotchGeometry.panelSize.width / 2
-            let sides = height < 1 ? -half...half : (left - spread * hang)...(right + spread * hang)
-            let from = joint(side: -1, tip: tip.x), to = joint(side: 1, tip: tip.x)
-            path.addArc(center: CGPoint(x: left + r, y: height - r), radius: r, startAngle: .pi,
-                        endAngle: .pi / 2 + from.turn, clockwise: true)
-            path.addLine(to: from.point)
-            path.addCurve(to: tip, control1: from.handle, control2: CGPoint(x: max(tip.x - spread, sides.lowerBound), y: tip.y))
-            path.addCurve(to: to.point, control1: CGPoint(x: min(tip.x + spread, sides.upperBound), y: tip.y), control2: to.handle)
-            path.addLine(to: CGPoint(x: right - r + r * sin(to.turn), y: height - r + r * cos(to.turn)))
-            path.addArc(center: CGPoint(x: right - r, y: height - r), radius: r, startAngle: .pi / 2 - to.turn,
-                        endAngle: 0, clockwise: true)
+            let ends = [-1, 1].map { side in let (flat, arc, up) = lengths(side); return side * (flat + arc + up) }
+            let start = isBare ? heldTip - reach : ends[0], end = isBare ? heldTip + reach : ends[1]
+            let from = isBare ? start : -joint(-1), to = isBare ? end : joint(1)
+            let pushed = (left: topPush(-1), right: topPush(1))
+            let points = Self.span(start, from, by: 1.5).map { edge(at: $0).moved(pushed.left) }
+                + dropPoints(from: from, to: to, pushed: pushed)
+                + Self.span(to, end, by: 1.5).map { edge(at: $0).moved(pushed.right) }
+            func top(_ side: CGFloat, _ push: CGFloat) -> CGFloat { push + side * (shoulder + min(abs(push) / 4, Self.flare)) }
+            if isBare {
+                path.move(to: CGPoint(x: start, y: 0))
+            } else {
+                path.move(to: CGPoint(x: left + top(-1, pushed.left), y: 0))
+                path.addQuadCurve(to: CGPoint(x: left + pushed.left, y: shoulder), control: CGPoint(x: left + pushed.left, y: 0))
+            }
+            points.forEach { path.addLine(to: $0) }
+            if !isBare {
+                path.addQuadCurve(to: CGPoint(x: right + top(1, pushed.right), y: 0), control: CGPoint(x: right + pushed.right, y: 0))
+            }
         } else {
+            path.move(to: CGPoint(x: left - shoulder, y: 0))
+            path.addQuadCurve(to: CGPoint(x: left, y: shoulder), control: CGPoint(x: left, y: 0))
             path.addArc(tangent1End: CGPoint(x: left, y: height), tangent2End: CGPoint(x: left + r, y: height), radius: r)
-            path.addLine(to: CGPoint(x: right - r, y: height))
             path.addArc(tangent1End: CGPoint(x: right, y: height), tangent2End: CGPoint(x: right, y: height - r), radius: r)
+            path.addLine(to: CGPoint(x: right, y: shoulder))
+            path.addQuadCurve(to: CGPoint(x: right + shoulder, y: 0), control: CGPoint(x: right, y: 0))
         }
-        path.addLine(to: CGPoint(x: right, y: shoulder))
-        path.addQuadCurve(to: CGPoint(x: right + shoulder, y: 0), control: CGPoint(x: right, y: 0))
         if closed { path.closeSubpath() }
         return path
     }
 
-    /// Where one side of the drop joins the body: on the lower edge, or, when it does not fit there, up the rounded
-    /// corner, `turn` radians into it. `handle` keeps the curve tangent to the body.
-    private func joint(side: CGFloat, tip: CGFloat) -> (point: CGPoint, handle: CGPoint, turn: CGFloat) {
-        let r = corner, wanted = tip + side * reach
-        // Straight from the edge of the screen there are no corners to respect.
-        guard height >= 1 else {
-            return (CGPoint(x: wanted, y: height), CGPoint(x: wanted - side * reach / 2, y: height), 0)
-        }
-        let edge = side < 0 ? left + r : right - r
-        let excess = side * (wanted - edge)
-        guard excess > 0 else {
-            return (CGPoint(x: wanted, y: height), CGPoint(x: wanted - side * reach / 2, y: height), 0)
-        }
-        let turn = min(excess / reach, 1) * .pi / 2
-        let point = CGPoint(x: edge + side * r * sin(turn), y: height - r + r * cos(turn))
-        // Shorter for shallow drops, whose handle would otherwise reach below the tip.
-        let length = max(abs(tip - point.x) / 2 * cos(turn) + max(depth, 0) * 0.6 * sin(turn), 0)
-        return (point, CGPoint(x: point.x - side * length * cos(turn), y: point.y + length * sin(turn)), turn)
+    /// How far a drop moves the top of one side: sideways it slides along the edge of the screen instead of hanging
+    /// from a fixed point; downwards, not at all.
+    private func topPush(_ side: CGFloat) -> CGFloat {
+        let (flat, arc, up) = lengths(side), way = direction.dx
+        guard !isBare, way * side > 0, depth > 0 else { return 0 }
+        let near = max(1 - (flat + arc + up - abs(heldTip)) / reach, 0)
+        return depth * way * way * way * near * near * (3 - 2 * near)
     }
+
+    /// How far along one side of the edge the drop joins the body.
+    private func joint(_ side: CGFloat) -> CGFloat {
+        let (flat, arc, up) = lengths(side), wanted = side * heldTip + reach
+        guard wanted > flat else { return wanted }
+        // From below it only leans on the corner; joining further up would make it as wide as the body.
+        let low = flat + arc * min((wanted - flat) / reach, 1), high = min(wanted, flat + arc + up)
+        return max(low + (high - low) * abs(direction.dx), side * heldTip + 1)
+    }
+
+    /// The part of the edge the drop takes, `from`...`to`, reshaped into it.
+    private func dropPoints(from: CGFloat, to: CGFloat, pushed: (left: CGFloat, right: CGFloat)) -> [CGPoint] {
+        let tip = heldTip, way = direction, base = edge(at: tip)
+        let head = CGPoint(x: base.x + way.dx * depth, y: base.y + way.dy * depth)
+        // Shallow, the edge just swells, whatever its shape; deeper, it becomes a drop with a round head.
+        let round = min(max(depth / 24, 0), 1)
+        // Sideways the head has to fit between the top of the screen and the lower edge.
+        let sideways = abs(way.dx), room = min(spread, tip < 0 ? tip - from : to - tip)
+        func half(_ end: CGFloat, _ push: CGFloat) -> [CGPoint] {
+            let isUpper = abs(end) > abs(tip) && end * tip > 0
+            let width = spread + ((isUpper ? room * 0.8 : spread * 0.6) - spread) * sideways
+            let length = max(abs(tip - end), 0.001), toTip: CGFloat = tip < end ? -1 : 1
+            let joint = edge(at: end).moved(push), ahead = edge(at: end + toTip * min(0.5, length)).moved(push)
+            let step = max(hypot(ahead.x - joint.x, ahead.y - joint.y), 0.001)
+            let leave = CGPoint(x: joint.x + (ahead.x - joint.x) / step * length / 2, y: joint.y + (ahead.y - joint.y) / step * length / 2)
+            // Along the head, back toward the joint: `way` turned a quarter.
+            let arrive = CGPoint(x: head.x - toTip * way.dy * width, y: head.y + toTip * way.dx * width)
+            return (0...40).map { i in
+                let t = CGFloat(i) / 40, u = 1 - t, ease = t * t * (3 - 2 * t), swell = depth * ease, p = edge(at: end + toTip * length * t).moved(push * (1 - ease))
+                func mix(_ p: CGFloat, _ way: CGFloat, _ a: CGFloat, _ b: CGFloat, _ c: CGFloat, _ d: CGFloat) -> CGFloat {
+                    (p + way * swell) * (1 - round) + (u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d) * round
+                }
+                return CGPoint(x: mix(p.x, way.dx, joint.x, leave.x, arrive.x, head.x), y: mix(p.y, way.dy, joint.y, leave.y, arrive.y, head.y))
+            }
+        }
+        return half(from, pushed.left) + half(to, pushed.right).reversed()
+    }
+
+    private static func span(_ a: CGFloat, _ b: CGFloat, by step: CGFloat) -> [CGFloat] {
+        let n = max(Int((b - a) / step), 1)
+        return (0...n).map { a + (b - a) * CGFloat($0) / CGFloat(n) }
+    }
+}
+
+private extension CGPoint {
+    func moved(_ dx: CGFloat) -> CGPoint { CGPoint(x: x + dx, y: y) }
 }

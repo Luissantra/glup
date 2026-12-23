@@ -10,11 +10,11 @@ struct DropShape: Shape {
     var animatableData: Components {
         get {
             Components(v: [outline.left, outline.right, outline.height, outline.shoulder,
-                           outline.tipX, outline.depth, outline.spread, 0])
+                           outline.tip, outline.depth, outline.spread, 0])
         }
         set {
             outline = DropOutline(left: newValue.v[0], right: newValue.v[1], height: max(0, newValue.v[2]),
-                                  shoulder: max(0, newValue.v[3]), tipX: newValue.v[4], depth: newValue.v[5],
+                                  shoulder: max(0, newValue.v[3]), tip: newValue.v[4], depth: newValue.v[5],
                                   spread: newValue.v[6])
         }
     }

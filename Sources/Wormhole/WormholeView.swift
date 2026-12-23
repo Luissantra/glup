@@ -11,8 +11,10 @@ struct WormholeView: View {
 
     /// By file id. Resolved when the pick row opens, not per frame; kept on close so a reopening starts from them.
     @State private var resolutions: [UUID: FileResolution] = [:]
-    /// Where the drag is, or was last, from the center of the notch on the top edge, y downwards.
-    @State private var cursor = CGPoint.zero
+    /// Where the drag that pulls the edge is, from the center of the notch on the top edge, y downwards.
+    @State private var cursor: CGPoint?
+    /// Where the last drop came out: the edge flattens there instead of sliding to the center.
+    @State private var restTip: CGFloat = 0
     /// Shape of the drop during a one-shot gesture, instead of the one the cursor pulls.
     @State private var gesture: Drop?
     @State private var gestureTask: Task<Void, Never>?
@@ -23,13 +25,13 @@ struct WormholeView: View {
     @State private var shakes = 0
     @State private var arrivals = 0
     @State private var evictions = 0
+    /// Color of the rim and the halo.
+    @AppStorage(GlowColor.key) private var glowColor = GlowColor.violet
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
     @Environment(\.openSettings) private var openSettings
 
     private static let foreground = Color.white.opacity(0.85)
-    /// Rim and halo, the violet of the app icon.
-    private static let glow = Color(.sRGB, red: 0.55, green: 0.48, blue: 1)
     private static let fade = Animation.easeInOut(duration: 0.2)
     /// Back to rest and into the capsule: the rebound dies out within 0.7 s.
     private static let settle = Animation.spring(duration: 0.38, bounce: 0.3)
@@ -45,11 +47,8 @@ struct WormholeView: View {
     private static let catchHeight: CGFloat = 80
     private static let catchMargin: CGFloat = 24
 
-    /// Height of a cursor that pulls nothing.
-    private static let farAway: CGFloat = 10_000
-
     private struct Drop: Equatable {
-        var x: CGFloat
+        var tip: CGFloat
         var depth: CGFloat
         var spread: CGFloat
     }
@@ -80,7 +79,7 @@ struct WormholeView: View {
         let showsTiles = state == .openPick || state == .draggingOut
         let isTracking = !reduceMotion && [.attentive, .openDrop, .draggingOut].contains(state)
         let approach = controller.approach.flatMap { $0.screen == screenIndex && state == .dormant && !reduceMotion ? $0.point : nil }
-        let outline = outline(state, items: items, isTracking: isTracking, approach: approach)
+        let outline = outline(state, isTracking: isTracking, approach: approach)
         ZStack(alignment: .top) {
             droplet(from: outline.height)
             surface(state, outline: outline)
@@ -115,13 +114,13 @@ struct WormholeView: View {
         .task(id: isTracking) {
             // Only while a drag is in flight, so nothing runs at rest.
             guard isTracking else { return }
-            if controller.state == .attentive { await aim(at: mouse().x) }
+            if controller.state == .attentive { await aim(at: rest.pulled(toward: mouse(), in: .attentive).tip) }
             var hasLetGo = false
             while !Task.isCancelled {
                 let point = mouse()
                 if controller.state == .draggingOut, DropOutline.open.letsGo(of: point) {
                     // Played whole however fast the tile left; the edge follows it again if it comes back.
-                    if !hasLetGo { letGo(at: point.x) }
+                    if !hasLetGo { letGo(of: point) }
                     hasLetGo = true
                 } else {
                     hasLetGo = false
@@ -130,10 +129,7 @@ struct WormholeView: View {
                 try? await Task.sleep(for: .milliseconds(16))
             }
         }
-        .onChange(of: approach) { _, new in
-            // Where the edge flattens once the cursor is gone.
-            if let new { cursor = CGPoint(x: new.x, y: Self.farAway) }
-        }
+        .onChange(of: outline.tip) { _, tip in restTip = tip }
         .onChange(of: state) { old, new in stateChanged(from: old, to: new) }
         .onChange(of: showsTiles ? items.flatMap(\.files).map(\.id) : [], initial: true) { _, ids in
             if !ids.isEmpty { resolveFiles() }
@@ -169,14 +165,20 @@ struct WormholeView: View {
 
     private var isPhysical: Bool { NotchGeometry.hasPhysicalNotch(info) }
 
-    private func outline(_ state: WormholeState, items: [PileItem], isTracking: Bool, approach: CGPoint?) -> DropOutline {
+    /// The notch alone, which is what drags find.
+    private var rest: DropOutline { .rest(notch: notch, physical: isPhysical, wing: 0) }
+    /// The notch with the counter, which is what a drop leaves: its right side is further out.
+    private var dormant: DropOutline {
+        .rest(notch: notch, physical: isPhysical, wing: controller.pile.items.isEmpty ? 0 : Self.wingWidth)
+    }
+
+    private func outline(_ state: WormholeState, isTracking: Bool, approach: CGPoint?) -> DropOutline {
         let isOpen = isSpread && (state == .openPick || state == .draggingOut)
-        let wing = state == .dormant && !items.isEmpty ? Self.wingWidth : 0
-        let body = isOpen && !reduceMotion ? DropOutline.open : .rest(notch: notch, physical: isPhysical, wing: wing)
-        if let gesture { return body.bulging(x: gesture.x, depth: gesture.depth, spread: gesture.spread) }
-        let pulled = isTracking ? body.pulled(toward: cursor, in: state) : approach.map(body.leaning) ?? body
-        // Flat, but still where the last drop was: it goes back up there instead of sliding to the center.
-        return pulled == body ? body.bulging(x: cursor.x, depth: 0, spread: 40) : pulled
+        let body = isOpen && !reduceMotion ? DropOutline.open : state == .dormant ? dormant : rest
+        if let gesture { return body.bulging(tip: gesture.tip, depth: gesture.depth, spread: gesture.spread) }
+        let pulled = isTracking ? cursor.map { body.pulled(toward: $0, in: state) } : approach.map(body.leaning)
+        guard let pulled, pulled != body else { return body.bulging(tip: restTip, depth: 0, spread: 40) }
+        return pulled
     }
 
     private func surface(_ state: WormholeState, outline: DropOutline) -> some View {
@@ -208,9 +210,9 @@ struct WormholeView: View {
     /// The black shape, with a colored rim and a halo that tell it apart from dark backgrounds.
     private func liquid(_ outline: DropOutline, glow: CGFloat) -> some View {
         ZStack {
-            DropShape(outline: outline, closed: false).stroke(Self.glow, lineWidth: 5).blur(radius: 6).opacity(glow * 0.9)
+            DropShape(outline: outline, closed: false).stroke(glowColor.color, lineWidth: 5).blur(radius: 6).opacity(glow * 0.9)
             DropShape(outline: outline).fill(.black)
-            DropShape(outline: outline, closed: false).stroke(Self.glow.opacity(0.7), lineWidth: 1).opacity(glow)
+            DropShape(outline: outline, closed: false).stroke(glowColor.color.opacity(0.7), lineWidth: 1).opacity(glow)
         }
     }
 
@@ -218,7 +220,7 @@ struct WormholeView: View {
     private func droplet(from edge: CGFloat) -> some View {
         Circle()
             .fill(.black)
-            .stroke(Self.glow.opacity(0.7), lineWidth: 1)
+            .stroke(glowColor.color.opacity(0.7), lineWidth: 1)
             .frame(width: 10, height: 10)
             .keyframeAnimator(initialValue: 0.0, trigger: evictions) { content, t in
                 content
@@ -241,7 +243,7 @@ struct WormholeView: View {
             guard !reduceMotion else { return withAnimation(Self.fade) { isSpread = true } }
             play {
                 await aim(at: 0)
-                await step(Drop(x: 0, depth: 46, spread: 44), 90)
+                await step(Drop(tip: 0, depth: 46, spread: 44), 90)
                 if !Task.isCancelled { isSpread = true }
             }
         case .attentive, .openDrop:
@@ -287,31 +289,30 @@ struct WormholeView: View {
     }
 
     /// Puts the flat edge's tip where the next drop comes out, unseen, so it does not slide there from the last one.
-    private func aim(at x: CGFloat) async {
+    private func aim(at tip: CGFloat) async {
         guard !Task.isCancelled else { return }
         var transaction = Transaction()
         transaction.disablesAnimations = true
-        withTransaction(transaction) { cursor = CGPoint(x: x, y: Self.farAway) }
+        withTransaction(transaction) { (restTip, cursor) = (tip, nil) }
         try? await Task.sleep(for: .milliseconds(16))  // one frame, or both changes would be animated together
     }
 
     private func step(_ drop: Drop?, _ milliseconds: Int) async {
         guard !Task.isCancelled else { return }
         gesture = drop
-        if let drop { cursor.x = drop.x }
         try? await Task.sleep(for: .milliseconds(milliseconds))
     }
 
     /// Closes over what was dropped, one gulp per file, and carries it to the counter.
     private func swallow(_ images: [NSImage]) {
         guard !reduceMotion else { return arrivals += 1 }
-        let at = cursor, depth = max(at.y - notch.height, 0) + 36
+        let at = cursor ?? mouse(), drop = dormant.pulled(toward: at, in: .openDrop), depth = drop.depth + 20
         swallowed = images.enumerated().map { Swallowed(image: $1, from: at, delay: 0.04 + 0.08 * Double($0)) }
         play {
-            await step(Drop(x: at.x, depth: depth, spread: 62), 130)
+            await step(Drop(tip: drop.tip, depth: depth, spread: 62), 130)
             for _ in images.dropFirst() {
-                await step(Drop(x: at.x, depth: depth * 0.7, spread: 50), 40)
-                await step(Drop(x: at.x, depth: depth * 0.9, spread: 58), 40)
+                await step(Drop(tip: drop.tip, depth: depth * 0.7, spread: 50), 40)
+                await step(Drop(tip: drop.tip, depth: depth * 0.9, spread: 58), 40)
             }
             await step(nil, 240)
             if !Task.isCancelled { await announce() }
@@ -323,25 +324,27 @@ struct WormholeView: View {
     private func spit() {
         shakes += 1
         guard !reduceMotion else { return }
-        play { await step(Drop(x: cursor.x, depth: max(cursor.y - notch.height, 0) + 24, spread: 70), 110) }
+        let drop = dormant.pulled(toward: cursor ?? mouse(), in: .openDrop)
+        play { await step(Drop(tip: drop.tip, depth: drop.depth + 8, spread: 70), 110) }
     }
 
     /// The edge clings to the tile that leaves, thins into a neck and springs back.
-    private func letGo(at x: CGFloat) {
+    private func letGo(of tile: CGPoint) {
+        let tip = DropOutline.open.bulging(toward: tile, depth: 62, spread: 56).tip
         play {
-            await step(Drop(x: x, depth: 62, spread: 56), 110)
-            await step(Drop(x: x, depth: 80, spread: 24), 90)
+            await step(Drop(tip: tip, depth: 62, spread: 56), 110)
+            await step(Drop(tip: tip, depth: 80, spread: 38), 90)
         }
-        cursor = CGPoint(x: x, y: Self.farAway)
+        cursor = nil
     }
 
     /// Something reached the pile: a small bulge under the counter, which pulses.
     private func announce() async {
         arrivals += 1
         guard isPhysical, !reduceMotion else { return }
-        let x = notch.width / 2
-        await aim(at: x)
-        await step(Drop(x: x, depth: 9, spread: 24), 110)
+        let tip = notch.width / 2
+        await aim(at: tip)
+        await step(Drop(tip: tip, depth: 9, spread: 24), 110)
     }
 
     /// What a swallowed item looks like, up to three images: the stored PNG, the files' icons, or the tile placeholder.

@@ -18,7 +18,7 @@ public enum NotchGeometry {
     public static let virtualSize = CGSize(width: 200, height: 32)
     public static let openSize = CGSize(width: 384, height: 120)
     /// The transparent window: room around the open capsule for its shoulders, the drop and their rebound.
-    public static let panelSize = CGSize(width: 440, height: 208)
+    public static let panelSize = CGSize(width: 600, height: 216)
 
     public static func hasPhysicalNotch(_ s: ScreenInfo) -> Bool {
         s.auxiliaryTopLeft != nil && s.auxiliaryTopRight != nil

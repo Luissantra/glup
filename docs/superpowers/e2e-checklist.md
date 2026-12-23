@@ -36,5 +36,8 @@
 - [ ] La gota sobre fondo negro, fondo blanco y pantalla completa.
 - [ ] Un adjunto de Mail soltado llega con el agujero cerrado: bulto y pulso en el contador.
 - [x] Consumo de CPU nulo en reposo (medido en una copia aislada, sin vigilar el cursor).
-- [ ] El borde violeta se ve continuo alrededor del notch físico al estirarse.
+- [ ] El borde de color se ve continuo alrededor del notch físico al estirarse.
 - [ ] El ratón cerca del notch lo atrae; con "Acercarse al ratón" apagado, no.
+- [ ] Arrastrar un archivo desde un lateral: la gota sale por ese lado, ancha y pegada al borde superior, y vuelve por él al soltar.
+- [ ] Sacar una miniatura por un lateral de la cápsula: se estira ese lado.
+- [ ] Cambiar "Color del halo" en Ajustes, reiniciar la app y comprobar que se conserva; "Restablecer" vuelve al violeta.

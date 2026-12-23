@@ -2,10 +2,32 @@ import KeyboardShortcuts
 import ServiceManagement
 import SwiftUI
 
+/// Color of the drop's rim and halo, stored as 0xRRGGBB.
+struct GlowColor: RawRepresentable, Equatable {
+    static let key = "glowColor"
+    /// The app icon's.
+    static let violet = GlowColor(rawValue: 0x8C7AFF)
+
+    var rawValue: Int
+
+    var color: Color {
+        get {
+            let parts = [16, 8, 0].map { Double(rawValue >> $0 & 0xFF) / 255 }
+            return Color(.sRGB, red: parts[0], green: parts[1], blue: parts[2])
+        }
+        set {
+            let c = newValue.resolve(in: EnvironmentValues())
+            // Wide-gamut colors fall outside 0...1.
+            rawValue = [c.red, c.green, c.blue].reduce(0) { $0 << 8 | Int((min(max($1, 0), 1) * 255).rounded()) }
+        }
+    }
+}
+
 struct SettingsView: View {
     @AppStorage("showMenuBarIcon") private var showMenuBarIcon = true
     static let leansKey = "leansTowardCursor"
     @AppStorage(leansKey) private var leansTowardCursor = true
+    @AppStorage(GlowColor.key) private var glowColor = GlowColor.violet
     @State private var launchAtLogin = false
     @State private var launchError: String?
     @State private var launchStatus: SMAppService.Status = .notRegistered
@@ -15,6 +37,10 @@ struct SettingsView: View {
             KeyboardShortcuts.Recorder("Atajo", name: .toggleWormhole)
             Toggle("Mostrar en la barra de menús", isOn: $showMenuBarIcon)
             Toggle("Acercarse al ratón", isOn: $leansTowardCursor)
+            LabeledContent("Color del halo") {
+                if glowColor != .violet { Button("Restablecer") { glowColor = .violet } }
+                ColorPicker("Color del halo", selection: $glowColor.color, supportsOpacity: false).labelsHidden()
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Toggle("Abrir al iniciar sesión", isOn: $launchAtLogin)
                 if let note = launchError ?? (needsApproval ? "Requiere aprobación en Ajustes del Sistema" : nil) {

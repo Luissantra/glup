@@ -69,6 +69,10 @@ Lo que lo haría fracasar: que el movimiento retrase el trabajo, distraiga mient
 - Mientras está estirada, la forma sobresale 5 pt del notch físico para que este no tape trozos del borde.
 - El notch se acerca un poco al ratón cuando pasa cerca sin arrastrar nada.
   Se apaga en Ajustes, en "Acercarse al ratón"; viene activado.
+- La gota nace del punto del contorno más cercano al cursor: borde inferior, esquinas o laterales, también al sacar.
+  En pantallas sin notch sigue saliendo solo del borde superior.
+- La gota lateral avanza pegada al borde superior de la pantalla, con toda la altura del notch, en vez de colgar de un punto fijo.
+- El color del filo y del halo se elige en Ajustes; el violeta es el valor de partida.
 
 ## Enfoques para construirlo
 

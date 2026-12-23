@@ -37,9 +37,9 @@ struct DropOutlineTests {
 
     @Test func shallowDropStaysUnderTheBody() {
         let far = rest.pulled(toward: CGPoint(x: 300, y: 400), in: .attentive)
-        #expect(far.depth > 0 && far.right < rest.right + 1 && box(far).maxX <= far.right + far.shoulder)
+        #expect(far.depth > 0 && far.right < rest.right + 1 && box(far).maxX <= far.right + far.shoulder + far.depth)
         // The capsule closes with the tip still where the tile left it.
-        var closing = DropOutline.open.bulging(x: 180, depth: -2, spread: 40)
+        var closing = DropOutline.open.bulging(tip: 180, depth: -2, spread: 40)
         closing.left = -92; closing.right = 92; closing.height = 40
         #expect(box(closing).maxX <= 92 + closing.shoulder)
     }
@@ -47,7 +47,7 @@ struct DropOutlineTests {
     @Test func pullGrowsAsTheCursorNears() {
         let depths = [450.0, 300, 150, 80].map { rest.pulled(toward: CGPoint(x: 40, y: $0), in: .attentive).depth }
         #expect(depths == depths.sorted() && depths[0] > 0)
-        #expect(rest.pulled(toward: CGPoint(x: 40, y: 80), in: .attentive).tipX == 40)
+        #expect(rest.pulled(toward: CGPoint(x: 40, y: 80), in: .attentive).tip == 40)
     }
 
     @Test func noPullOutOfReach() {
@@ -79,7 +79,7 @@ struct DropOutlineTests {
         for wing in [0.0, 28] {
             let body = DropOutline.rest(notch: notch, physical: true, wing: wing)
             for x in stride(from: -300.0, through: 300, by: 20) {
-                var drops = [body.leaning(toward: CGPoint(x: x, y: 34)), body.bulging(x: x, depth: 9, spread: 24)]
+                var drops = [body.leaning(toward: CGPoint(x: x, y: 34)), body.bulging(tip: x, depth: 9, spread: 24)]
                 for y in stride(from: 20.0, through: 200, by: 20) {
                     drops.append(body.pulled(toward: CGPoint(x: x, y: y), in: .attentive))
                     drops.append(body.pulled(toward: CGPoint(x: x, y: y), in: .openDrop))
@@ -89,6 +89,45 @@ struct DropOutlineTests {
                 }
             }
         }
+    }
+
+    @Test func dropComesOutOfTheNearestSide() {
+        let width = { (o: DropOutline) in (left: -box(o).minX, right: box(o).maxX) }
+        let right = width(rest.pulled(toward: CGPoint(x: 150, y: 14), in: .openDrop))
+        let left = width(rest.pulled(toward: CGPoint(x: -150, y: 14), in: .openDrop))
+        #expect(right.right > 150 && right.left < 105)
+        #expect(left.left > 150 && left.right < 105)
+        // Straight out, not hanging from the lower edge.
+        #expect(box(rest.pulled(toward: CGPoint(x: 150, y: 14), in: .openDrop)).maxY < 60)
+        let lean = rest.leaning(toward: CGPoint(x: 120, y: 14))
+        #expect(width(lean).right > lean.right + 6)
+        // Taking a tile out through the side of the capsule stretches that side.
+        #expect(box(DropOutline.open.pulled(toward: CGPoint(x: 215, y: 70), in: .draggingOut)).maxX > 215)
+    }
+
+    @Test func dropReachesTheCursorAllAround() {
+        for p in [(130, 20), (-130, 20), (120, 60), (-120, 60), (170, 100), (0, 110), (60, 70)] {
+            let cursor = CGPoint(x: p.0, y: p.1)
+            #expect(rest.pulled(toward: cursor, in: .openDrop).path(closed: true).contains(cursor), "\(p)")
+        }
+    }
+
+    @Test func sideDropIsWideAndClingsToTheTop() {
+        for side in [1.0, -1] {
+            let path = rest.pulled(toward: CGPoint(x: side * 150, y: 14), in: .openDrop).path(closed: true)
+            // Two thirds of the way out it still goes from the top of the screen to the height of the notch.
+            for y in [2.0, 15, 34] { #expect(path.contains(CGPoint(x: side * 130, y: y)), "\(side) \(y)") }
+        }
+        // Hanging straight down, the sides stay put.
+        let down = rest.pulled(toward: CGPoint(x: 0, y: 90), in: .openDrop)
+        #expect(!down.path(closed: true).contains(CGPoint(x: 105, y: 2)))
+    }
+
+    @Test func centeredDropIsABellNotABelly() {
+        let drop = rest.pulled(toward: CGPoint(x: 0, y: 90), in: .openDrop), path = drop.path(closed: true)
+        // Halfway down it is already clearly narrower than the notch.
+        let y = drop.height + drop.depth / 2
+        #expect(path.contains(CGPoint(x: 40, y: y)) && !path.contains(CGPoint(x: 75, y: y)))
     }
 
     @Test func leansOnlyTowardACloseCursor() {
