@@ -149,6 +149,7 @@ code, kbd, output, .mono { font-family: Recursive, ui-monospace, monospace; font
 #agitar p { font-size: 1.1875rem; line-height: 1.45; max-width: 50ch; margin-top: 1.5rem; }
 #agitar #shook { font-weight: 750; margin-top: 1rem; min-height: 1.45em; }
 #well { position: fixed; z-index: 65; width: 160px; height: 160px; margin: -80px 0 0 -80px; pointer-events: none; }
+#wave { position: fixed; z-index: 65; aspect-ratio: 1 / .72; border: 2px solid var(--halo); border-radius: 50%; translate: -50% -50%; opacity: 0; pointer-events: none; }
 #trail { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: none; stroke: var(--lilac); stroke-linecap: round; stroke-linejoin: round; }
 #trail path { stroke-width: 3; }
 #trail path + path { stroke: #fff; stroke-width: 14; }
@@ -274,7 +275,7 @@ footer .plain { margin-right: auto; }
         <div class="say m"><h2 class="soft">Mientras tanto,<br>cambia de app.</h2></div>
         <div class="say b">
           <h2 class="soft">Sigue ahí cuando vuelves.</h2>
-          <p id="found">Guarda tus últimas cinco cosas, también si reinicias el Mac.</p>
+          <p id="found">Guarda tus últimas cinco cosas, o hasta veinte si lo prefieres, también si reinicias el Mac.</p>
         </div>
       </div>
     </section>
@@ -316,8 +317,9 @@ footer .plain { margin-right: auto; }
       <div class="cols">
         <div>
           <h2>Todo es una sola curva</h2>
-          <p>En reposo coincide con el notch píxel a píxel. Si le acercas algo, le sale una gota por el punto más cercano. Al abrirse, se ensancha hasta ser la cápsula que guarda tus cosas. Siempre es la misma forma, descrita con siete números.</p>
+          <p>En reposo coincide con el notch píxel a píxel. Si le acercas algo, le sale una gota por el punto más cercano. Al abrirse, se ensancha hasta ser la cápsula que guarda tus cosas. Siempre es la misma forma, descrita con ocho números.</p>
           <p>Por eso se adapta a cada pantalla: en los MacBook Pro con Dynamic Island la gota rodea la isla, y en un monitor sin notch sale del borde superior.</p>
+          <p>También se adapta a ti: en Ajustes cambias el tamaño, las distancias a las que reacciona, el color, el atajo de teclado y el agujero que abres al agitar.</p>
         </div>
         <div class="dials">
           <output id="nums" aria-live="off"></output>
@@ -420,10 +422,10 @@ const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // ---------- Geometría: port de Sources/WormholeCore/DropOutline.swift (siempre con notch) ----------
 const NOTCH = { w: 200, h: 32 }, PANEL = { w: 600, h: 216 }, CLEARANCE = 5, MARGIN = 14, FLARE = 12
-const KEYS = ['left', 'right', 'height', 'shoulder', 'tip', 'depth', 'spread']
+const KEYS = ['left', 'right', 'top', 'height', 'shoulder', 'tip', 'depth', 'spread']
 
 class Outline {
-  constructor(p) { Object.assign(this, { left: 0, right: 0, height: 0, shoulder: 0, tip: 0, depth: 0, spread: 40 }, p) }
+  constructor(p) { Object.assign(this, { left: 0, right: 0, top: 0, height: 0, shoulder: 0, tip: 0, depth: 0, spread: 40 }, p) }
 
   pulled(c, state) {
     const gap = this.gap(c)
@@ -543,7 +545,7 @@ const rest = (wing = 0) => new Outline({ left: -NOTCH.w / 2, right: NOTCH.w / 2 
 
 // ---------- Muelles: los de WormholeView.swift ----------
 const spring = (duration, damping) => ({ k: (2 * Math.PI / duration) ** 2, c: 4 * Math.PI * damping / duration })
-const SETTLE = spring(.38, .7), FOLLOW = spring(.2, .72), SNAP = spring(.16, .9)
+const SETTLE = spring(.38, .7), FOLLOW = spring(.2, .72), SNAP = spring(.16, .9), EMERGE = spring(.45, .9)
 
 class Liquid {
   constructor(outline, draw) { this.now = new Outline(outline); this.v = Object.fromEntries(KEYS.map(k => [k, 0])); this.draw = draw; this.goal = this.now }
@@ -663,7 +665,7 @@ const drop = new Liquid(dormant(), o => { paint(svg, o, o.path().d) })
 function aimAt() {
   const body = still ? (state === 'dormant' || state === 'attentive' ? dormant() : OPEN) : spread && isOpen() ? OPEN : state === 'dormant' ? dormant() : rest()
   if (still) return drop.to(body)
-  if (gesture) return drop.to(body.at(gesture.tip, gesture.depth, gesture.spread), SNAP)
+  if (gesture) return drop.to(body.at(gesture.tip, gesture.depth, gesture.spread), gesture.slow ? EMERGE : SNAP)
   const to = !cursor ? body : state === 'dormant' ? body.leaning(cursor) : body.pulled(cursor, state)
   if (to === body) return drop.to(body.at(restTip, 0, 40), SETTLE)
   restTip = to.tip
@@ -730,7 +732,7 @@ function use(item, byKey) {
   if (item.kind === 'dmg') { closeHole(); return get.click() }
   if (item.kind === 'page') return spitPage()
   if (!byKey) return
-  navigator.clipboard?.writeText(item.text ?? item.name).then(() => say(`Copiado: ${item.name}`), () => say('El navegador no deja copiar aquí'))
+  navigator.clipboard?.writeText(item.text ?? item.name).then(() => { take(item); put(item); say(`Copiado: ${item.name}`) }, () => say('El navegador no deja copiar aquí'))
   closeHole()
 }
 function take(item) { pile = pile.filter(i => i !== item); space.place(item, 1); fill() }
@@ -749,39 +751,47 @@ function say(text) {
 
 let taught = false
 function keep(item, at, faces = []) {
-  const via = state === 'overHole' ? well : null
-  pile.push(item); space.place(item, -1)
+  const via = state === 'overHole' ? well : null, before = pile.length
+  pile.unshift(item); space.place(item, -1)
   if (pile.length > 5) {
-    const out = pile.find(i => i !== DMG && i !== PAGE)
+    const out = pile.findLast(i => i !== DMG && i !== PAGE)
     take(out); put(out)
     say(`Caben cinco cosas: ha salido ${out.name}`)
   } else {
     say(`Guardado: ${item.name}.${taught ? '' : ' Pasa por el notch para recuperarlo.'}`); taught = true
   }
   fill()
-  closeWell('swallowed')
+  closeWell('swallowed', faces.length)
   if (still) { set('dormant'); return aimAt() }
   const from = dormant().pulled(at, 'openDrop'), depth = from.depth + 20, top = hole.getBoundingClientRect().top
-  // Hasta la garganta del agujero que lo reciba: el que abre la sacudida o el notch.
-  const [toX, toY] = via ? [via.x - at.x * scale - root.clientWidth / 2, via.y + 14 - at.y * scale - top] : [-at.x * scale * 2 / 3, (12 - at.y) * scale]
   faces.forEach((f, i) => {
-    f.style.cssText = `position:fixed;z-index:${via ? 66 : 59};left:${at.x * scale + root.clientWidth / 2 - 38}px;top:${at.y * scale + top - 38}px;width:76px;height:76px;pointer-events:none`
+    const x = at.x * scale + root.clientWidth / 2, y = at.y * scale + top
+    f.style.cssText = `position:fixed;z-index:${via ? 66 : 59};left:${x - 38}px;top:${y - 38}px;width:76px;height:76px;pointer-events:none`
+    if (faces.length > 1) { f.classList.remove('group'); f.querySelector('.count')?.remove() }  // cae cada cosa, no el grupo
     document.body.append(f)
-    f.animate([{ transform: 'scale(.85)' }, { transform: `translate(${toX}px, ${toY}px) rotate(25deg) scale(.1)`, opacity: 0 }],
-      { duration: 220, delay: 40 + 80 * i, easing: 'ease-in', fill: 'both' }).onfinish = () => f.remove()
+    const [frames, timing] = via ? [falling(via.x - x, via.y + 14 - y), { duration: 500, delay: 80 * i }]
+      : [[{ transform: 'scale(.85)' }, { transform: `translate(${-at.x * scale * 2 / 3}px, ${(12 - at.y) * scale}px) rotate(25deg) scale(.1)`, opacity: 0 }], { duration: 220, delay: 40 + 80 * i, easing: 'ease-in' }]
+    f.animate(frames, { ...timing, fill: 'both' }).onfinish = () => f.remove()
   })
   halt(); set('dormant')
+  const bump = () => $('#badge').animate([{ scale: 1 }, { scale: 1.35, offset: .3 }, { scale: 1 }], 420)
+  if (via) {  // entra por un agujero y sale por el otro: una gota va hasta el contador, que no sube hasta que llega
+    $('#badge').textContent = before || ''
+    return play(async step => {
+      await step(null, 700)
+      await step({ tip: 0, depth: 20, spread: 38, slow: true }, 380)
+      await step({ tip: NOTCH.w / 2 - 12, depth: 13, spread: 28, slow: true }, 300)
+      if ($('#badge').textContent === String(before || '')) { $('#badge').textContent = pile.length || ''; bump() }
+    })
+  }
   play(async step => {
-    if (via) {  // entra por un agujero y sale por el otro
-      await step(null, 350)
-      await step({ tip: 0, depth: 26, spread: 50 }, 130)
-    } else await step({ tip: from.tip, depth, spread: 62 }, 130)
-    for (let i = 1; !via && i < faces.length; i++) {
+    await step({ tip: from.tip, depth, spread: 62 }, 130)
+    for (let i = 1; i < faces.length; i++) {
       await step({ tip: from.tip, depth: depth * .7, spread: 50 }, 40)
       await step({ tip: from.tip, depth: depth * .9, spread: 58 }, 40)
     }
     await step(null, 240)
-    $('#badge').animate([{ scale: 1 }, { scale: 1.35, offset: .3 }, { scale: 1 }], 420)
+    bump()
     await step({ tip: NOTCH.w / 2, depth: 9, spread: 24 }, 110)
   })
 }
@@ -838,21 +848,40 @@ function openWell({ clientX: x, clientY: y }) {
   if (still) mesh(context, 0, .7, glow)
   else {
     el.animate([{ scale: .01 }, { scale: 1 }], { duration: 400, easing: 'cubic-bezier(.3, 1.6, .5, 1)' })
-    const turn = now => { if (el.isConnected) { mesh(context, now / 1000, .9 + .18 * me.near, glow); requestAnimationFrame(turn) } }
+    const turn = now => { if (el.isConnected) { 
+      const fell = me.ended ? Math.max(now - me.ended, 0) / 1000 : 0, near = .9 + .18 * me.near
+      mesh(context, now / 1000 + 3 * fell * fell, near + (1.08 - near) * Math.min(fell / .2, 1), glow); requestAnimationFrame(turn)
+     } }
     requestAnimationFrame(turn)
   }
   el.animate([{ opacity: 0 }, { opacity: 1 }], 150)
   $('#shook').textContent = 'Suéltalo dentro del agujero.'
 }
-function closeWell(ending) {
+/// Da vueltas alrededor de la garganta, a `dx`, `dy` de donde se suelta, cada vez más cerca y más pequeño.
+function falling(dx, dy) {
+  return Array.from({ length: 31 }, (_, i) => {
+    const near = (i / 30) ** 2, radius = Math.hypot(dx, dy) * (1 - near) + 16 * Math.sin(Math.PI * near), a = Math.atan2(-dy, -dx) + near * 2.4 * Math.PI
+    const x = dx + radius * Math.cos(a), y = dy + radius * Math.sin(a) * (1 - .28 * near), size = .7 * (1 - .95 * near)
+    return { transform: `translate(${x}px, ${y}px) rotate(${near * 260}deg) scale(${size * (1 - .3 * near)}, ${size})`, opacity: 1 - Math.max(near - .85, 0) / .15 }
+  })
+}
+function closeWell(ending, things = 0) {
   if (!well) return
-  const { el } = well, gone = { scale: still ? 1 : .01, opacity: 0 }
+  const me = well, { el } = me, gone = { scale: still ? 1 : .01, opacity: 0 }
   well = null
   $('#shook').textContent = ending === 'swallowed' ? 'Ya está en el notch.' : 'Pruébalo con las fotos.'
   if (ending === 'rejected' && !still) el.animate(Array.from({ length: 19 }, (_, i) => ({ translate: `${6 * Math.sin(i / 18 * 6 * Math.PI)}px 0` })), 360)
-  const [frames, timing] = ending === 'swallowed' && !still ? [[{ scale: 1 }, { scale: 1.06, offset: .35 }, { ...gone, easing: 'ease-in' }], { duration: 340, delay: 150 }]
-    : [[{ scale: 1, opacity: 1 }, gone], { duration: 180, delay: ending === 'rejected' ? 360 : 0, easing: 'ease-in' }]
-  el.animate(frames, { ...timing, fill: 'forwards' }).onfinish = () => el.remove()
+  if (ending === 'swallowed' && !still) {  // traga cuando llega lo último y se cierra con una onda
+    const end = things ? 500 + 80 * (things - 1) : 100
+    me.ended = performance.now()
+    el.animate([{ scale: 1 }, { scale: 1.12, offset: .4, easing: 'ease-in' }, gone], { duration: 300, delay: end - 80, fill: 'forwards' }).onfinish = () => el.remove()
+    const wave = Object.assign(document.createElement('div'), { id: 'wave' })
+    wave.style.left = me.x + 'px'; wave.style.top = me.y + 14 + 'px'
+    document.body.append(wave)
+    wave.animate([{ width: '13px', opacity: 1 }, { width: '123px', opacity: 0 }], { duration: 450, delay: end + 120, easing: 'ease-out' }).onfinish = () => wave.remove()
+    return
+  }
+  el.animate([{ scale: 1, opacity: 1 }, gone], { duration: 180, delay: ending === 'rejected' ? 360 : 0, easing: 'ease-in', fill: 'forwards' }).onfinish = () => el.remove()
 }
 /// La misma malla en embudo del viaje, vista desde arriba en ángulo.
 function mesh(c, time, scale, glow, shade = true) {
@@ -1020,7 +1049,7 @@ addEventListener('pointermove', e => {
   else if (state === 'openPick' && spread && !hole.contains(document.activeElement) && OPEN.gap(p) > 16) { cursor = null; closeHole() }
 })
 root.addEventListener('mouseleave', () => { if (state === 'dormant') { cursor = null; aimAt() } })
-hit.onpointerenter = e => { if (e.pointerType === 'mouse' && !e.buttons && !shut) dwell = setTimeout(openHole, 120) }
+hit.onpointerenter = e => { if (e.pointerType === 'mouse' && !e.buttons && !shut) dwell = setTimeout(openHole, 150) }
 hit.onpointerleave = () => clearTimeout(dwell)
 hit.onclick = e => { clearTimeout(dwell); e.detail === 0 ? openByKey() : openHole() }
 addEventListener('pointerdown', e => { if (state === 'openPick' && OPEN.gap(inHole(e)) > 0) closeHole() })
@@ -1254,7 +1283,7 @@ function land(t) {
   t.l = t.trip.to * t.berth[0]; t.a = t.berth[1]; t.trip = null; t.spin = 0; label_(t)
   const there = things.filter(o => o.l < 0 && !o.isApp).length
   $('.hint').textContent = there ? `${there === 1 ? '1 cosa ha llegado' : `${there} cosas han llegado`} al otro lado. Baja a por ${there === 1 ? 'ella' : 'ellas'}.` : 'Tira algo al agujero y baja a buscarlo.'
-  $('#found').textContent = there ? 'Aquí está lo que tiraste. Wormhole guarda tus últimas cinco cosas, también si reinicias el Mac.' : 'Guarda tus últimas cinco cosas, también si reinicias el Mac.'
+  $('#found').textContent = there ? 'Aquí está lo que tiraste. Wormhole guarda tus últimas cinco cosas, o hasta veinte si lo prefieres, también si reinicias el Mac.' : 'Guarda tus últimas cinco cosas, o hasta veinte si lo prefieres, también si reinicias el Mac.'
 }
 const H = .9
 function advance(t, dt) {
@@ -1364,10 +1393,10 @@ function sync() {
   for (const t of space.things) {
     if (t.isApp) continue
     const el = [...document.querySelectorAll('.obj')].find(o => o.item === t.item), kept = pile.includes(t.item)
-    if (space.isFar(t)) { el?.remove(); if (!kept) pile.push(t.item) }
+    if (space.isFar(t)) { el?.remove(); if (!kept) pile.unshift(t.item) }
     else { pile = pile.filter(i => i !== t.item); if (!el) put(t.item) }
   }
-  while (pile.length > 5) { const out = pile.find(i => i !== DMG && i !== PAGE); take(out); put(out) }
+  while (pile.length > 5) { const out = pile.findLast(i => i !== DMG && i !== PAGE); take(out); put(out) }
   $('#inside').textContent = space.things.some(t => !t.isApp && space.isFar(t)) ? 'dentro lo que tiraste' : 'la app dentro'
   fill()
 }
