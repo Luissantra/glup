@@ -27,6 +27,12 @@ struct WormholeStateTests {
         .init(from: .openWide, event: .dragShaken, to: .attentive),
         .init(from: .openWide, event: .dragExitedNotch, to: .openWide),
         .init(from: .openWide, event: .dragEnded, to: .dormant),
+        .init(from: .attentive, event: .dragEnteredHole, to: .overHole),
+        .init(from: .overHole, event: .dragExitedHole, to: .attentive),
+        .init(from: .overHole, event: .dragShaken, to: .attentive),
+        .init(from: .overHole, event: .dragEnded, to: .dormant),
+        .init(from: .overHole, event: .close, to: .dormant),
+        .init(from: .dormant, event: .dragEnteredHole, to: .dormant),
         .init(from: .attentive, event: .close, to: .dormant),
         .init(from: .openDrop, event: .close, to: .dormant),
     ]

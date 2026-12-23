@@ -14,7 +14,7 @@ struct Approach: Equatable {
     let pile: Pile
     let store: PileStore
     private(set) var state: WormholeState = .dormant
-    /// Index in `NSScreen.screens` where the wormhole is open.
+    /// Index in `screenInfos()` where the wormhole is open.
     private(set) var activeScreen: Int?
     /// Incremented on every rejected drop or paste; `WormholeView` shakes on it.
     private(set) var rejectPulse = 0
@@ -32,14 +32,23 @@ struct Approach: Equatable {
     var tiles: [PileItem] { row.tiles(in: pile.items) }
     var selection: Int { row.selection(in: pile.items) }
 
+    /// Sizes and distances chosen in Settings.
+    private(set) var metrics = AppController.storedMetrics()
+    @ObservationIgnored private var notchScreenOnly = Pref.notchScreenOnly.value
+    @ObservationIgnored private var settingsObserver: (any NSObjectProtocol)?
+    /// Closes the pile that a change of size opened to show itself.
+    @ObservationIgnored private var previewEnd: Task<Void, Never>?
+
     @ObservationIgnored private var panels: [NotchPanel] = []
+    /// Open next to the cursor since the drag in flight was shaken.
+    @ObservationIgnored private var hole: HolePanel?
     @ObservationIgnored private var screenObserver: (any NSObjectProtocol)?
     @ObservationIgnored private var dragWatcher: DragWatcher?
     @ObservationIgnored private var hoverWatcher: HoverWatcher?
     /// Polls the mouse button while a drag is in flight: global monitors may miss the mouse up of another app's drag.
-    /// Runs in attentive, openDrop and openWide so it keeps going after the drag leaves the capsule.
+    /// Runs in attentive, openDrop, openWide and overHole so it keeps going after the drag leaves the capsule.
     @ObservationIgnored private var dragEndPoll: Timer?
-    /// When the poll first saw the left button up while in openDrop or openWide; nil while it is held.
+    /// When the poll first saw the left button up while in openDrop, openWide or overHole; nil while it is held.
     @ObservationIgnored private var buttonUpSince: Date?
     /// Thumbnails by file id (item id for images), kept across openings so tiles never blink to placeholders; pruned as items leave.
     var thumbnails: [UUID: NSImage] = [:]
@@ -47,12 +56,19 @@ struct Approach: Equatable {
 
     init() {
         store = PileStore.appDefault()
-        pile = Pile(items: store.load(), store: store)
+        let capacities = Pref.capacities
+        pile = Pile(items: store.load(), store: store,
+                    capacity: min(max(Pref.capacity.value, capacities[0]), capacities[capacities.count - 1]))
         rebuildPanels()
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.rebuildPanels() }
+        }
+        settingsObserver = NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.settingsChanged() }
         }
         dragWatcher = DragWatcher(onBegan: { [weak self] in self?.send(.dragBegan) },
                                   onShaken: { [weak self] in self?.dragShaken() },
@@ -60,10 +76,55 @@ struct Approach: Equatable {
         hoverWatcher = HoverWatcher(controller: self)
     }
 
+    private static func storedMetrics() -> Metrics {
+        Metrics { UserDefaults.standard.object(forKey: $0) as? Double }
+    }
+
+    /// Everything else is read when it is needed.
+    private func settingsChanged() {
+        let stored = Self.storedMetrics()
+        if stored != metrics {
+            metrics = stored
+            layoutPanels(screenInfos())
+        }
+        if Pref.notchScreenOnly.value != notchScreenOnly {
+            notchScreenOnly.toggle()
+            rebuildPanels()
+        }
+    }
+
+    /// Opens the pile for a moment, so a change to its size can be seen.
+    func previewOpen() {
+        if state == .dormant { send(.hoverDwelled) } else if previewEnd == nil { return }
+        previewEnd?.cancel()
+        previewEnd = Task {
+            try? await Task.sleep(for: .seconds(1.2))
+            guard !Task.isCancelled else { return }
+            previewEnd = nil
+            if state == .openPick { send(.close) }
+        }
+    }
+
     private func dragShaken() {
-        guard UserDefaults.standard.object(forKey: SettingsView.shakeKey) as? Bool ?? true else { return }
-        send(.dragShaken)
-        Self.log.info("Drag shaken: \(String(describing: self.state), privacy: .public)")
+        guard Pref.shakeToDrop.value else { return }
+        let motion = HoleMotion.current
+        if hole != nil {
+            send(.dragShaken)
+            closeHole(.dismissed)
+        } else if motion == .none {
+            send(.dragShaken)
+        } else if state == .attentive {
+            // Also on a screen without a wormhole: what falls in it comes out in the notch.
+            let mouse = NSEvent.mouseLocation, infos = allScreenInfos()
+            guard let i = NotchGeometry.screenIndex(containing: mouse, in: infos) else { return }
+            hole = HolePanel(near: mouse, on: infos[i], motion: motion, controller: self)
+        }
+        Self.log.info("Drag shaken: \(String(describing: self.state), privacy: .public), hole \(self.hole != nil, privacy: .public)")
+    }
+
+    func closeHole(_ ending: HolePanel.Ending) {
+        hole?.finish(ending)
+        hole = nil
     }
 
     /// The one way to open Settings: an agent app must activate first so the window comes to front.
@@ -118,6 +179,18 @@ struct Approach: Equatable {
         }
     }
 
+    /// A tile was dropped somewhere or copied: it leaves the pile, unless the user prefers to keep it.
+    func taken(_ tile: PileItem, files: Set<UUID>) {
+        if !Pref.keepsTaken.value { remove(tile, files: files) }
+    }
+
+    func setCapacity(_ capacity: Int) {
+        UserDefaults.standard.set(capacity, forKey: Pref.capacity.key)
+        changePile { pile.setCapacity(capacity) }
+    }
+
+    func empty() { changePile { pile.removeAll() } }
+
     /// Every change to what the pile holds goes through here, so the open group and the selection stay valid.
     private func changePile(_ change: () -> Void) {
         let old = pile.items
@@ -151,7 +224,8 @@ struct Approach: Equatable {
         } else if state == .dormant {
             activeScreen = nil
         }
-        let dragging = [.attentive, .openDrop, .openWide].contains(state)
+        let dragging = [.attentive, .openDrop, .openWide, .overHole].contains(state)
+        if !dragging { closeHole(.dismissed) }
         if dragging, dragEndPoll == nil {
             let timer = Timer(timeInterval: 0.15, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.pollDrag() }
@@ -194,7 +268,7 @@ struct Approach: Equatable {
             return
         }
         endDragIfAttentive()
-        guard state == .openDrop || state == .openWide else { return }
+        guard [.openDrop, .openWide, .overHole].contains(state) else { return }
         let since = buttonUpSince ?? .now
         buttonUpSince = since
         // Long enough for a late drop to land first (see endDragIfAttentive).
@@ -218,7 +292,7 @@ struct Approach: Equatable {
         case kVK_Return, kVK_ANSI_KeypadEnter:
             guard let selected else { return true }
             if let delivered = copyToGeneralPasteboard(selected) {
-                remove(selected, files: delivered)
+                taken(selected, files: delivered)
                 send(.close)
             } else {
                 reject("Nothing to copy")
@@ -246,14 +320,23 @@ struct Approach: Equatable {
         return Set(urls.keys)
     }
 
-    /// Mouse up and the button poll end only a drag outside the capsule. Over it (openDrop) the drag session ends
+    /// Mouse up and the button poll end only a drag outside the capsule. Over it or the hole the drag session ends
     /// the gesture itself, so a drop delivered after the button went up still finds its destination.
     private func endDragIfAttentive() {
         if state == .attentive { send(.dragEnded) }
     }
 
+    /// The screens with a wormhole; `activeScreen` and the panels go by their index here.
     func screenInfos() -> [ScreenInfo] {
-        NSScreen.screens.map(Self.screenInfo)
+        NotchGeometry.shown(allScreenInfos(), notchOnly: notchScreenOnly)
+    }
+
+    private func allScreenInfos() -> [ScreenInfo] {
+        NSScreen.screens.map {
+            var info = Self.screenInfo($0)
+            info.metrics = metrics
+            return info
+        }
     }
 
     /// New panels start dormant (NotchPanel.init lays itself out for `.dormant`), so the state is forced to match;
@@ -261,10 +344,11 @@ struct Approach: Equatable {
     private func rebuildPanels() {
         state = .dormant
         activeScreen = nil
+        closeHole(.dismissed)
         dragEndPoll?.invalidate()
         dragEndPoll = nil
         panels.forEach { $0.close() }
-        panels = NSScreen.screens.indices.map { NotchPanel(screenIndex: $0, controller: self) }
+        panels = screenInfos().indices.map { NotchPanel(screenIndex: $0, controller: self) }
         panels.forEach { $0.orderFrontRegardless() }
         for screen in NSScreen.screens {
             Self.log.info("""

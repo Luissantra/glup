@@ -49,7 +49,7 @@ import WormholeCore
             // Gestures starting in our own panels are our drag-outs, not drags to swallow.
             baseline = event.window is NotchPanel ? nil : NSPasteboard(name: .drag).changeCount
             began = false
-            shake = ShakeDetector()
+            shake = ShakeDetector(.init(rawValue: Pref.shakeSensitivity.value) ?? .normal)
         case .leftMouseDragged:
             if !began, let baseline, NSPasteboard(name: .drag).changeCount != baseline {
                 began = true
@@ -68,9 +68,8 @@ import WormholeCore
     }
 }
 
-/// Opens the pick row when the cursor rests on the notch for `dwell`, and closes it when the cursor leaves the capsule.
+/// Opens the pick row when the cursor rests on the notch, and closes it when the cursor leaves the capsule.
 @MainActor final class HoverWatcher {
-    static let dwell: TimeInterval = 0.15
     private static let log = Logger(subsystem: "com.luissantra.Wormhole", category: "HoverWatcher")
 
     private weak var controller: AppController?
@@ -109,20 +108,18 @@ import WormholeCore
         monitors.forEach(NSEvent.removeMonitor)
     }
 
-    /// Index of the screen whose hover zone contains `p`: its notch, plus the content wing on the right when the
-    /// pile is not empty.
-    static func zone(for p: CGPoint, screens: [ScreenInfo], pileIsEmpty: Bool) -> Int? {
-        guard let i = NotchGeometry.screenIndex(containing: p, in: screens) else { return nil }
-        var rect = NotchGeometry.notchRect(screens[i])
-        if !pileIsEmpty { rect.size.width += WormholeView.wingWidth }
-        return NotchGeometry.contains(rect, p) ? i : nil
+    /// Index of the screen whose hover zone contains `p`; none if the user turned hovering off.
+    private static func zone(for p: CGPoint, screens: [ScreenInfo], wing: CGFloat) -> Int? {
+        guard Pref.hoverOpens.value, let i = NotchGeometry.screenIndex(containing: p, in: screens) else { return nil }
+        return NotchGeometry.contains(NotchGeometry.hoverRect(screens[i], wing: wing), p) ? i : nil
     }
 
     private static func approach(of p: CGPoint, screens: [ScreenInfo]) -> Approach? {
-        guard UserDefaults.standard.object(forKey: SettingsView.leansKey) as? Bool ?? true,
+        guard Pref.leansTowardCursor.value,
               let i = NotchGeometry.screenIndex(containing: p, in: screens),
               // Coarse: the outline decides how much it leans, down to nothing.
-              NotchGeometry.contains(NotchGeometry.panelRect(screens[i]), p)
+              case let reach = screens[i].metrics.leanReach + WormholeView.wingWidth,
+              NotchGeometry.contains(NotchGeometry.notchRect(screens[i]).insetBy(dx: -reach, dy: -reach), p)
         else { return nil }
         return Approach(screen: i, point: NotchGeometry.fromNotch(p, screens[i]))
     }
@@ -133,24 +130,24 @@ import WormholeCore
     /// Cursor position in global coordinates; `dragging` while the left button is held.
     func handle(_ p: CGPoint, dragging: Bool = false) {
         guard let controller else { return }
-        let screens = controller.screenInfos()
+        let screens = controller.screenInfos(), wing = WormholeView.wing(controller.pile)
         // Compared first: this runs on every mouse move, and each assignment redraws the notch.
         let approach = dragging || controller.state != .dormant ? nil : Self.approach(of: p, screens: screens)
         if approach != controller.approach { controller.approach = approach }
         switch controller.state {
         case .dormant:
-            guard !dragging, let zone = Self.zone(for: p, screens: screens, pileIsEmpty: controller.pile.items.isEmpty) else {
+            guard !dragging, let zone = Self.zone(for: p, screens: screens, wing: wing) else {
                 return cancelDwell()
             }
             guard dwellTimer == nil || dwellScreen != zone else { return }
             cancelDwell()
             dwellScreen = zone
-            let timer = Timer(timeInterval: Self.dwell, repeats: false) { [weak self, weak controller] _ in
+            let timer = Timer(timeInterval: min(max(Pref.hoverDelay.value, 0), 1), repeats: false) { [weak self, weak controller] _ in
                 MainActor.assumeIsolated {
                     self?.cancelDwell()
                     // The cursor may have left without a mouse event reaching us (e.g. a drag began meanwhile).
                     guard let controller, Self.zone(for: NSEvent.mouseLocation, screens: controller.screenInfos(),
-                                                    pileIsEmpty: controller.pile.items.isEmpty) == zone else { return }
+                                                    wing: WormholeView.wing(controller.pile)) == zone else { return }
                     controller.send(.hoverDwelled, screen: zone)
                 }
             }
@@ -159,12 +156,12 @@ import WormholeCore
         case .openPick:
             cancelDwell()
             guard let i = controller.activeScreen, i < screens.count else { return }
-            if NotchGeometry.contains(NotchGeometry.openRect(screens[i]), p) {
+            if NotchGeometry.contains(NotchGeometry.closeRect(screens[i], wing: wing), p) {
                 armed = true
             } else if armed {
                 controller.send(.pointerLeft)
             }
-        case .attentive, .openDrop, .openWide, .draggingOut:
+        case .attentive, .openDrop, .openWide, .overHole, .draggingOut:
             cancelDwell()
         }
     }

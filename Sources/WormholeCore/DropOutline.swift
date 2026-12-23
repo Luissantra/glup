@@ -17,6 +17,10 @@ public struct DropOutline: Equatable, Sendable {
     public var tip: CGFloat = 0
     public var depth: CGFloat = 0
     public var spread: CGFloat = 40
+    /// The panel it is drawn in, and the distances at which a drag and the bare cursor start pulling it.
+    private var panel = NotchGeometry.panelSize
+    private var pullReach = Metrics().pullReach
+    private var leanReach = Metrics().leanReach
 
     public init(left: CGFloat, right: CGFloat, height: CGFloat, top: CGFloat = 0, shoulder: CGFloat = 0,
                 tip: CGFloat = 0, depth: CGFloat = 0, spread: CGFloat = 40) {
@@ -38,8 +42,18 @@ public struct DropOutline: Equatable, Sendable {
     }
 
     /// The capsule holding the tiles.
-    public static let open = DropOutline(left: -NotchGeometry.openSize.width / 2, right: NotchGeometry.openSize.width / 2,
-                                         height: NotchGeometry.openSize.height, shoulder: 12)
+    public static func open(size: CGSize = NotchGeometry.openSize) -> DropOutline {
+        DropOutline(left: -size.width / 2, right: size.width / 2, height: size.height, shoulder: 12)
+    }
+
+    /// The same shape in the panel of a screen, with the distances the user has chosen.
+    public func fitted(to screen: ScreenInfo) -> DropOutline {
+        var outline = self
+        outline.panel = NotchGeometry.panelSize(screen)
+        outline.pullReach = screen.metrics.pullReach
+        outline.leanReach = screen.metrics.leanReach
+        return outline
+    }
 
     /// The same shape, starting `top` below the edge of the screen.
     public func floating(at top: CGFloat) -> DropOutline {
@@ -48,9 +62,6 @@ public struct DropOutline: Equatable, Sendable {
         return outline
     }
 
-    /// Distance from the lower edge at which a drag starts pulling it.
-    private static let pullReach: CGFloat = 500
-    private static let leanReach: CGFloat = 140
     /// How much the body outgrows the physical notch on every side while it has a drop: the notch would hide
     /// stretches of the rim otherwise.
     private static let clearance: CGFloat = 5
@@ -66,7 +77,7 @@ public struct DropOutline: Equatable, Sendable {
         let gap = gap(to: cursor)
         switch state {
         case .attentive:
-            let near = 1 - max(gap, 0) / Self.pullReach
+            let near = 1 - max(gap, 0) / pullReach
             return near <= 0 ? self : bulging(toward: cursor, depth: 34 * near * near, spread: 40)
         case .openDrop:
             // From the bare edge of a screen the drop comes out right above the cursor.
@@ -77,7 +88,7 @@ public struct DropOutline: Equatable, Sendable {
             guard gap > -20, !letsGo(of: cursor) else { return self }
             // Wider than the tile, which covers what is right under the cursor.
             return bulging(toward: cursor, depth: (gap + 20) * 0.8, spread: 56)
-        case .dormant, .openPick:
+        case .dormant, .overHole, .openPick:
             return self
         }
     }
@@ -87,7 +98,7 @@ public struct DropOutline: Equatable, Sendable {
 
     /// The outline at rest reacting to the bare cursor, from closer and less than to a drag.
     public func leaning(toward cursor: CGPoint) -> DropOutline {
-        let near = 1 - max(gap(to: cursor), 0) / Self.leanReach
+        let near = 1 - max(gap(to: cursor), 0) / leanReach
         return near <= 0 ? self : bulging(toward: cursor, depth: 16 * near * near, spread: 36)
     }
 
@@ -114,8 +125,8 @@ public struct DropOutline: Equatable, Sendable {
         outline.tip = tip
         outline.tip = outline.heldTip
         let from = outline.edge(at: outline.tip), way = outline.direction
-        outline.depth = min(depth, (NotchGeometry.panelSize.height - Self.margin - from.y) / max(way.dy, 0.001),
-                            (NotchGeometry.panelSize.width / 2 - Self.margin - Self.flare - abs(from.x)) / max(abs(way.dx), 0.001))
+        outline.depth = min(depth, (panel.height - Self.margin - from.y) / max(way.dy, 0.001),
+                            (panel.width / 2 - Self.margin - Self.flare - abs(from.x)) / max(abs(way.dx), 0.001))
         return outline
     }
 
@@ -145,7 +156,7 @@ public struct DropOutline: Equatable, Sendable {
         var outline = self
         let from = edge(at: heldTip), shift = depth * way.dx * pill
         let wider = 22 * min(depth / 30, 1) * min(2 * way.dy, 1) * pill
-        let most = NotchGeometry.panelSize.width / 2 - Self.margin
+        let most = panel.width / 2 - Self.margin
         outline.left = max(left + min(shift, 0) - wider, min(left, -most))
         outline.right = min(right + max(shift, 0) + wider, max(right, most))
         // As low as the drop would have gone.
@@ -159,7 +170,7 @@ public struct DropOutline: Equatable, Sendable {
 
     /// Lengths of the edge on one side (1 right, -1 left), from below the notch to the top of the screen.
     private func lengths(_ side: CGFloat) -> (flat: CGFloat, arc: CGFloat, up: CGFloat) {
-        if isBare { return (NotchGeometry.panelSize.width / 2 - 1, 0, 0) }
+        if isBare { return (panel.width / 2 - 1, 0, 0) }
         return ((side > 0 ? right : -left) - corner, corner * .pi / 2, max(height - corner - sideTop, 0))
     }
 

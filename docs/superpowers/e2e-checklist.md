@@ -41,10 +41,30 @@
 - [ ] Arrastrar un archivo desde un lateral: la gota sale por ese lado, ancha y pegada al borde superior, y vuelve por él al soltar.
 - [ ] Sacar una miniatura por un lateral de la cápsula: se estira ese lado.
 - [ ] Cambiar "Color del halo" en Ajustes, reiniciar la app y comprobar que se conserva; "Restablecer" vuelve al violeta.
-- [ ] Agitar un archivo lejos del notch y soltarlo: entra en la pila desde cualquier punto de la pantalla, también en pantalla completa.
-- [ ] Agitar dos veces y soltar sobre una carpeta: el archivo va a la carpeta, no a la pila.
+- [ ] Agitar un archivo lejos del notch: se abre el agujero a un lado del cursor, quieto y entero en la pantalla, también en esquinas, en pantalla completa y en un segundo monitor.
+- [ ] Soltar en el agujero: se lo traga y se cierra, el notch se abomba y el contador late.
+- [ ] Con el agujero abierto, soltar sobre una carpeta: el archivo va a la carpeta, no a la pila, y el agujero se cierra.
+- [ ] Con el agujero abierto, soltar en el notch: entra como siempre.
+- [ ] Agitar otra vez, o cancelar con Esc: el agujero se cierra.
+- [ ] Soltar en el agujero un color: se sacude y no se guarda.
+- [ ] "Malla" y "Agujero negro", en "Completo" y "Discreto", sobre fondo claro y oscuro.
+- [ ] "Reducir movimiento" con "Completo": agujero pequeño y quieto, solo fundidos.
+- [ ] "Sin agujero": agitar y soltar en cualquier punto guarda; agitar dos veces y soltar sobre una carpeta deja el archivo en la carpeta.
 - [ ] Arrastrar con normalidad, con cambios de dirección, no activa el gesto.
 - [ ] Con "Agitar al arrastrar para guardar" apagado, agitar no hace nada.
 - [ ] MacBook Pro con Dynamic Island: en reposo y vacío no se ve nada de Wormhole; con contenido, el contador prolonga la isla.
 - [ ] Dynamic Island: la gota rodea la isla de macOS al arrastrar, se alarga hacia los lados y se abre como cápsula flotante.
 - [ ] Dynamic Island con el micrófono o la música activos: comprobar cuánto tapa la isla de macOS al contador.
+- [x] Ajustes: las cinco pestañas se ven enteras y sin cortes, y la ventana no se sale de la pantalla al cambiar de pestaña.
+- [x] Mover "Tamaño" o "Miniaturas a la vista" abre el notch un momento con el tamaño nuevo; "Restablecer" vuelve al de fábrica.
+- [x] "Ancho extra" y "Alto extra" agrandan el notch en reposo, con el contador en su sitio.
+- [x] Con más elementos que miniaturas a la vista, la fila se corta por el borde para indicar que se desplaza.
+- [x] Bajar el límite con más cosas guardadas pide confirmación y quita las más antiguas; vaciar pide confirmación y cancelar no quita nada.
+- [x] "Mostrar el contador" apagado lo oculta.
+- [x] Abrir Wormhole otra vez con la app en marcha muestra Ajustes.
+- [ ] "Al sacar algo: Conservarlo": sigue en la pila tras arrastrarlo fuera y tras Return.
+- [ ] "Abrir al pasar el ratón" apagado: solo abre el atajo; con la espera a 0 y a 1 s, abre al momento y tras un segundo.
+- [ ] Cada distancia al mínimo y al máximo, sin parpadeos al arrastrar ni al entrar y salir con el ratón.
+- [ ] Sensibilidad al agitar "Baja" y "Alta".
+- [ ] "Solo la del notch" con un monitor externo: aparece solo en el Mac; con la tapa cerrada, en el monitor.
+- [ ] Intensidad del halo a 0: no se ve ni el filo ni el halo.

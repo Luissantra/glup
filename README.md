@@ -19,11 +19,12 @@
 ## Qué hace
 
 - **Guarda lo que sueltas.** Arrastra algo hacia el notch: se estira hacia ello y se lo traga.
-- **Llega aunque el notch te pille lejos.** Agita lo que arrastras y suéltalo donde estés: se va solo al notch.
+- **Llega aunque el notch te pille lejos.** Agita lo que arrastras y se abre un agujero junto al cursor: suéltalo ahí y sale en el notch.
 - **Lo devuelve donde quieras.** Deja el cursor sobre el notch, se abre, y arrastras cada cosa a su destino.
 - **Mantiene juntos los grupos.** Varios archivos soltados a la vez entran y salen como uno.
 - **Funciona con el teclado.** `⌥ Espacio` lo abre, `⌘V` pega dentro y `Return` copia lo seleccionado.
-- **Conserva los últimos 5 elementos**, también al reiniciar.
+- **Conserva los últimos 5 elementos**, o hasta 20 si lo prefieres, también al reiniciar.
+- **Se ajusta a tu gusto.** Tamaño, distancias, color, forma de abrirlo y qué pasa al sacar algo.
 - **Se adapta a tu pantalla.** En los MacBook Pro con Dynamic Island la gota sale de la isla; en monitores sin notch, sale del borde superior de la pantalla.
 
 Los archivos de tu Mac no se copian ni se mueven: Wormhole solo recuerda dónde están.
@@ -47,7 +48,7 @@ Wormhole no aparece en el Dock: vive en el notch y en la barra de menús.
 | Para | Haz esto |
 |---|---|
 | Guardar | Arrastra hacia el notch y suelta |
-| Guardar desde lejos | Agita mientras arrastras y suelta; agita otra vez para cancelar |
+| Guardar desde lejos | Agita mientras arrastras y suelta en el agujero que se abre; agita otra vez para cerrarlo |
 | Abrir | Deja el cursor sobre el notch, o pulsa `⌥ Espacio` |
 | Sacar | Arrastra la miniatura fuera |
 | Moverte | `←` `→` |
@@ -55,9 +56,15 @@ Wormhole no aparece en el Dock: vive en el notch y en la barra de menús.
 | Copiar y cerrar | `Return` |
 | Guardar el portapapeles | `⌘V` con la pila abierta |
 | Descartar | `⌫` |
-| Ajustes | Icono de la barra de menús, o clic derecho en el notch abierto |
+| Ajustes | Icono de la barra de menús, clic derecho en el notch abierto, o abrir Wormhole otra vez |
 
-En Ajustes puedes cambiar el atajo, el color del halo, si el notch se acerca al ratón, si agitar al arrastrar guarda y si Wormhole se abre al iniciar sesión.
+En Ajustes puedes cambiar:
+
+- **General:** si se abre al iniciar sesión, el icono de la barra de menús y en qué pantallas aparece.
+- **Abrir:** el atajo, si se abre al pasar el ratón y tras cuánta espera, y si el notch se acerca al ratón.
+- **Pila:** el límite de elementos, si lo que sacas se queda, vaciarla, y el agujero que se abre al agitar.
+- **Aspecto:** el color y la intensidad del halo, y el contador.
+- **Tamaño y distancias:** cuánto ocupa el notch, en reposo y abierto, y desde dónde reacciona a lo que arrastras y al ratón.
 
 ## Desinstalar
 

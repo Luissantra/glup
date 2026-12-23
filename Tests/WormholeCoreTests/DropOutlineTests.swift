@@ -18,15 +18,15 @@ struct DropOutlineTests {
     }
 
     @Test func openMatchesTheCapsule() {
-        #expect(DropOutline.open.right - DropOutline.open.left == NotchGeometry.openSize.width)
-        #expect(box(.open).height == NotchGeometry.openSize.height)
+        #expect(DropOutline.open().right - DropOutline.open().left == NotchGeometry.openSize.width)
+        #expect(box(.open()).height == NotchGeometry.openSize.height)
     }
 
     @Test func tipStaysInsideThePanel() {
         let panel = CGRect(x: -NotchGeometry.panelSize.width / 2, y: 0,
                            width: NotchGeometry.panelSize.width, height: NotchGeometry.panelSize.height)
         for state in [WormholeState.attentive, .openDrop, .draggingOut] {
-            for body in [rest, .open, island, .open.floating(at: 5), .rest(notch: NotchGeometry.virtualSize, physical: false, wing: 0)] {
+            for body in [rest, .open(), island, .open().floating(at: 5), .rest(notch: NotchGeometry.virtualSize, physical: false, wing: 0)] {
                 for x in stride(from: -900.0, through: 900, by: 50) {
                     for y in stride(from: 0.0, through: 1000, by: 20) {
                         #expect(panel.contains(box(body.pulled(toward: CGPoint(x: x, y: y), in: state))))
@@ -36,11 +36,21 @@ struct DropOutlineTests {
         }
     }
 
+    @Test func reactsFromTheChosenDistancesInTheChosenPanel() {
+        var screen = NotchGeometryTests.notched
+        (screen.metrics.pullReach, screen.metrics.leanReach, screen.metrics.catchHeight) = (900, 300, 200)
+        let body = rest.fitted(to: screen), far = CGPoint(x: 0, y: 700)
+        #expect(rest.pulled(toward: far, in: .attentive) == rest && body.pulled(toward: far, in: .attentive) != body)
+        #expect(body.leaning(toward: CGPoint(x: 0, y: 250)) != body)
+        // The drop still gets past the cursor at the far end of the catch area.
+        #expect(box(body.pulled(toward: CGPoint(x: 0, y: 200), in: .openDrop)).maxY > 200)
+    }
+
     @Test func shallowDropStaysUnderTheBody() {
         let far = rest.pulled(toward: CGPoint(x: 300, y: 400), in: .attentive)
         #expect(far.depth > 0 && far.right < rest.right + 1 && box(far).maxX <= far.right + far.shoulder + far.depth)
         // The capsule closes with the tip still where the tile left it.
-        var closing = DropOutline.open.bulging(tip: 180, depth: -2, spread: 40)
+        var closing = DropOutline.open().bulging(tip: 180, depth: -2, spread: 40)
         closing.left = -92; closing.right = 92; closing.height = 40
         #expect(box(closing).maxX <= 92 + closing.shoulder)
     }
@@ -64,11 +74,11 @@ struct DropOutlineTests {
     }
 
     @Test func edgeLetsGoOfATileFarAway() {
-        let depth = { (y: CGFloat) in DropOutline.open.pulled(toward: CGPoint(x: 0, y: y), in: .draggingOut).depth }
+        let depth = { (y: CGFloat) in DropOutline.open().pulled(toward: CGPoint(x: 0, y: y), in: .draggingOut).depth }
         #expect(depth(70) == 0)
         #expect(depth(150) > depth(125))
         #expect(depth(220) == 0)
-        let letsGo = { (x: CGFloat, y: CGFloat) in DropOutline.open.letsGo(of: CGPoint(x: x, y: y)) }
+        let letsGo = { (x: CGFloat, y: CGFloat) in DropOutline.open().letsGo(of: CGPoint(x: x, y: y)) }
         #expect(!letsGo(0, 70) && !letsGo(0, 150))
         #expect(letsGo(0, 220) && letsGo(300, 70) && letsGo(-300, 70))
     }
@@ -94,7 +104,7 @@ struct DropOutlineTests {
 
     @Test func islandFloatsAndWrapsTheOneOfMacOS() {
         #expect(box(island) == CGRect(x: -29.5, y: 5, width: 59, height: 35))
-        #expect(box(.open.floating(at: 5)) == CGRect(x: -192, y: 5, width: 384, height: 115))
+        #expect(box(.open().floating(at: 5)) == CGRect(x: -192, y: 5, width: 384, height: 115))
         // The island macOS draws, 60 x 33 pt, grown by 1 pt.
         let macOS = CGPath(roundedRect: CGRect(x: -31, y: 5, width: 62, height: 35), cornerWidth: 17.5, cornerHeight: 17.5, transform: nil)
         for x in stride(from: -300.0, through: 300, by: 20) {
@@ -116,7 +126,7 @@ struct DropOutlineTests {
         let lean = rest.leaning(toward: CGPoint(x: 120, y: 14))
         #expect(width(lean).right > lean.right + 6)
         // Taking a tile out through the side of the capsule stretches that side.
-        #expect(box(DropOutline.open.pulled(toward: CGPoint(x: 215, y: 70), in: .draggingOut)).maxX > 215)
+        #expect(box(DropOutline.open().pulled(toward: CGPoint(x: 215, y: 70), in: .draggingOut)).maxX > 215)
     }
 
     @Test func dropReachesTheCursorAllAround() {

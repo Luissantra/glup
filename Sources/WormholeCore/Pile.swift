@@ -7,12 +7,13 @@ public protocol PileStoring: AnyObject {
 }
 
 @MainActor @Observable public final class Pile {
-    public static let capacity = 5
+    public private(set) var capacity: Int
     public private(set) var items: [PileItem]
     @ObservationIgnored private let store: PileStoring
 
-    public init(items: [PileItem], store: PileStoring) {
+    public init(items: [PileItem], store: PileStoring, capacity: Int = 5) {
         self.items = items
+        self.capacity = capacity
         self.store = store
     }
 
@@ -21,9 +22,26 @@ public protocol PileStoring: AnyObject {
     @discardableResult public func add(_ item: PileItem) -> [PileItem] {
         let newPaths = Set(item.files.map(\.path))
         let merged = [item] + Self.filterFiles(of: items) { !newPaths.contains($0.path) }
-        let evicted = Array(merged.dropFirst(Self.capacity))
+        return keep(merged)
+    }
+
+    /// Evicts the oldest beyond the new capacity.
+    public func setCapacity(_ capacity: Int) {
+        self.capacity = capacity
+        if items.count > capacity { keep(items) }
+    }
+
+    public func removeAll() {
+        items.forEach(deleteImageIfNeeded)
+        items = []
+        store.save(items)
+    }
+
+    /// Leaves in the pile what fits of `all`; returns the rest.
+    @discardableResult private func keep(_ all: [PileItem]) -> [PileItem] {
+        let evicted = Array(all.dropFirst(capacity))
         evicted.forEach(deleteImageIfNeeded)
-        items = Array(merged.prefix(Self.capacity))
+        items = Array(all.prefix(capacity))
         store.save(items)
         return evicted
     }

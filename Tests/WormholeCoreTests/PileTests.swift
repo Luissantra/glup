@@ -44,6 +44,21 @@ struct PileTests {
         #expect(store.deleted == ["x.png"])
     }
 
+    @Test func loweringCapacityEvictsOldestAndTheirImages() {
+        let img = PileItem(kind: .image(fileName: "x.png")), kept = (0..<5).map { _ in text() }
+        let p = Pile(items: kept + [text(), img], store: store, capacity: 10)
+        p.setCapacity(5)
+        #expect(p.items == kept && store.deleted == ["x.png"] && store.saves == 1)
+        p.setCapacity(10); p.add(text())
+        #expect(p.items.count == 6)
+    }
+
+    @Test func removeAllDeletesImages() {
+        let p = make([text(), PileItem(kind: .image(fileName: "x.png"))])
+        p.removeAll()
+        #expect(p.items.isEmpty && store.deleted == ["x.png"] && store.saves == 1)
+    }
+
     @Test func removeDeletesImage() {
         let img = PileItem(kind: .image(fileName: "x.png"))
         let p = make([img]); p.remove(id: img.id)

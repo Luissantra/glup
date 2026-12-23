@@ -10,14 +10,16 @@ struct ResolvedFile: Equatable {
     let url: URL
 }
 
-/// One tile of the open capsule: 56 pt thumbnail, name below, × on hover. A group shows its first file on a stack.
+/// One tile of the open capsule: 56 pt thumbnail at the factory size, name below, × on hover. A group shows its first file on a stack.
 struct ItemTile: View {
+    /// At the factory size; `scale` multiplies it and everything in the tile.
     static let side: CGFloat = 56
     /// Thumbnail of a group: smaller, so the files behind it show inside the same 56 pt.
     private static let groupSide: CGFloat = 48
 
     let controller: AppController
     let item: PileItem
+    let scale: CGFloat
     /// Those of the item's files that were found; empty for text and images.
     let files: [ResolvedFile]
     /// How many of the item's files were not.
@@ -30,18 +32,20 @@ struct ItemTile: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
 
+    private var side: CGFloat { Self.side * scale }
+
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 4 * scale) {
             face
-                .frame(width: Self.side, height: Self.side)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .frame(width: side, height: side)
+                .clipShape(RoundedRectangle(cornerRadius: 8 * scale))
                 .overlay {
                     DragOutSource(controller: controller, item: item, files: files,
                                   image: thumbnail ?? DragOutSourceView.placeholder(for: item),
                                   onDragStart: { emerges += 1 })
                 }
                 .overlay {
-                    if isSelected { RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.85), lineWidth: 1) }
+                    if isSelected { RoundedRectangle(cornerRadius: 8 * scale).stroke(.white.opacity(0.85), lineWidth: 1) }
                 }
                 .overlay(alignment: .bottomTrailing) {
                     if item.isGroup { counter }
@@ -58,11 +62,11 @@ struct ItemTile: View {
                     }
                 }
             Text(name)
-                .font(.caption2)
+                .font(.system(size: Self.nameSize * scale))
                 .lineLimit(1)
                 .minimumScaleFactor(isMissing ? 0.8 : 1)  // "No encontrado" fits whole; names truncate
                 .truncationMode(.middle)
-                .frame(width: Self.side + 8)
+                .frame(width: side + 8 * scale)
         }
         .foregroundStyle(.white.opacity(0.85))
         .opacity(isMissing ? 0.35 : 1)
@@ -122,15 +126,15 @@ struct ItemTile: View {
     @ViewBuilder private var face: some View {
         if item.isGroup {
             ZStack(alignment: .leading) {
-                sheet(inset: 6, white: 0.22).offset(x: 8)
-                sheet(inset: 3, white: 0.32).offset(x: 4)
+                sheet(inset: 6, white: 0.22).offset(x: 8 * scale)
+                sheet(inset: 3, white: 0.32).offset(x: 4 * scale)
                 picture
-                    .frame(width: Self.groupSide, height: Self.groupSide)
+                    .frame(width: Self.groupSide * scale, height: Self.groupSide * scale)
                     .background(Color(white: 0.08))
-                    .clipShape(RoundedRectangle(cornerRadius: 7))
-                    .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(.black, lineWidth: 1) }
+                    .clipShape(RoundedRectangle(cornerRadius: 7 * scale))
+                    .overlay { RoundedRectangle(cornerRadius: 7 * scale).strokeBorder(.black, lineWidth: 1) }
             }
-            .frame(width: Self.side, height: Self.side, alignment: .leading)
+            .frame(width: side, height: side, alignment: .leading)
         } else {
             picture
         }
@@ -138,18 +142,18 @@ struct ItemTile: View {
 
     /// A file behind the first one, of which only the right edge shows.
     private func sheet(inset: CGFloat, white: Double) -> some View {
-        RoundedRectangle(cornerRadius: 7)
+        RoundedRectangle(cornerRadius: 7 * scale)
             .fill(Color(white: white))
             .strokeBorder(.black, lineWidth: 1)
-            .frame(width: Self.groupSide, height: Self.groupSide - 2 * inset)
+            .frame(width: Self.groupSide * scale, height: (Self.groupSide - 2 * inset) * scale)
     }
 
     private var counter: some View {
         Text("\(item.files.count)")
-            .font(.caption2.weight(.semibold)).monospacedDigit()
+            .font(.system(size: Self.nameSize * scale, weight: .semibold)).monospacedDigit()
             .foregroundStyle(.black)
-            .padding(.horizontal, 4)
-            .frame(minWidth: 16, minHeight: 16)
+            .padding(.horizontal, 4 * scale)
+            .frame(minWidth: 16 * scale, minHeight: 16 * scale)
             .background(Color(white: 0.85), in: Capsule())
             .background(Capsule().fill(.black).padding(-1))  // separates it from the thumbnail
             .allowsHitTesting(false)
@@ -161,20 +165,22 @@ struct ItemTile: View {
         } else if case .text(let text) = item.kind {
             // The text itself, so notes can be told apart.
             Text(Self.excerpt(text))
-                .font(.system(size: Self.excerptSize))
+                .font(.system(size: Self.excerptSize * scale))
                 .multilineTextAlignment(.leading)
-                .padding(6)
+                .padding(6 * scale)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .background(.white.opacity(0.08))
         } else {
             Image(systemName: Self.placeholderSymbol(item.kind))
-                .font(.system(size: 24))
+                .font(.system(size: 24 * scale))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(.white.opacity(0.08))
         }
     }
 
     static let excerptSize: CGFloat = 9
+    /// That of `.caption2`, which does not scale.
+    private static let nameSize: CGFloat = 10
 
     /// What fits in a tile, without the blank lines or indentation it may start with.
     static func excerpt(_ text: String) -> String {
@@ -193,6 +199,8 @@ struct ItemTile: View {
         // Needed for bookmarked files; a no-op returning false for the app's own stored PNGs.
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        // Large enough for the largest tile: thumbnails are kept when the size changes.
+        let side = side * 1.5
         let request = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: side, height: side),
                                                    scale: scale, representationTypes: .all)
         return try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request).nsImage
@@ -255,7 +263,7 @@ final class DragOutSourceView: NSView, NSDraggingSource {
         scopedURLs.forEach { $0.stopAccessingSecurityScopedResource() }
         scopedURLs = []
         if operation != [], let dragged {
-            controller?.remove(dragged.item, files: dragged.files)
+            controller?.taken(dragged.item, files: dragged.files)
             Self.log.info("Dragged item out of the pile")
         }
         dragged = nil

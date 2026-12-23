@@ -7,7 +7,8 @@ import WormholeCore
 struct WormholeView: View {
     let controller: AppController
     let screenIndex: Int
-    let info: ScreenInfo
+    /// The screen when the panel was made; `info` adds the sizes and distances as they are now.
+    let screen: ScreenInfo
 
     /// By file id. Resolved when the pick row opens, not per frame; kept on close so a reopening starts from them.
     @State private var resolutions: [UUID: FileResolution] = [:]
@@ -27,6 +28,8 @@ struct WormholeView: View {
     @State private var evictions = 0
     /// Color of the rim and the halo.
     @AppStorage(GlowColor.key) private var glowColor = GlowColor.violet
+    @AppStorage(.glowIntensity) private var glowIntensity
+    @AppStorage(.showsCounter) private var showsCounter
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
     @Environment(\.openSettings) private var openSettings
@@ -41,11 +44,9 @@ struct WormholeView: View {
     private static let snap = Animation.spring(duration: 0.16, bounce: 0.1)
     /// Width of the black wing (or pill, on virtual screens) holding the content dot and count.
     static let wingWidth: CGFloat = 28
-    /// While attentive the drag destination reaches this far below the screen top and this far past each side of
-    /// the notch, so a flung file opens the hole before the cursor hits the top edge, where macOS opens Mission
-    /// Control instead.
-    private static let catchHeight: CGFloat = 80
-    private static let catchMargin: CGFloat = 24
+
+    /// What the counter takes to the right of the notch at rest.
+    static func wing(_ pile: Pile) -> CGFloat { pile.items.isEmpty || !Pref.showsCounter.value ? 0 : wingWidth }
 
     private struct Drop: Equatable {
         var tip: CGFloat
@@ -84,7 +85,7 @@ struct WormholeView: View {
             droplet(from: outline.height)
             surface(state, outline: outline)
             content(state)
-                .frame(width: NotchGeometry.openSize.width, height: NotchGeometry.openSize.height - notch.height)
+                .frame(width: openSize.width, height: openSize.height - notch.height)
                 // Content sits below the notch, where the screen has pixels.
                 .padding(.top, notch.height)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -94,7 +95,7 @@ struct WormholeView: View {
                 SwallowedImage(image: item.image, from: inPanel(item.from), to: inPanel(CGPoint(x: item.from.x / 3, y: 12)),
                                delay: item.delay)
             }
-            if !items.isEmpty { badge(count: items.count, isShown: state == .dormant) }
+            if !items.isEmpty && showsCounter { badge(count: items.count, isShown: state == .dormant) }
         }
         // Reject: three ±6 pt cycles, or a fade dip with Reduce Motion. Both rest at t = 0 and t = 1.
         .keyframeAnimator(initialValue: 0.0, trigger: shakes) { [reduceMotion] content, t in
@@ -153,6 +154,15 @@ struct WormholeView: View {
 
     // MARK: Shape
 
+    private var info: ScreenInfo {
+        var info = screen
+        info.metrics = controller.metrics
+        return info
+    }
+
+    private var openSize: CGSize { NotchGeometry.openSize(info) }
+    private var scale: CGFloat { NotchGeometry.scale(info) }
+
     /// Rounded to the backing scale so the dormant shape lands exactly on the physical notch pixels.
     private var notch: CGSize {
         let size = NotchGeometry.notchRect(info).size
@@ -168,13 +178,15 @@ struct WormholeView: View {
     /// 0 unless the camera is in an island, floating below the edge of the screen.
     private var islandTop: CGFloat { pixelRounded(NotchGeometry.islandTop(info)) }
 
-    private var capsule: DropOutline { .open.floating(at: islandTop) }
+    private var capsule: DropOutline { .open(size: openSize).floating(at: islandTop).fitted(to: info) }
     /// The notch alone, which is what drags find.
-    private var rest: DropOutline { .rest(notch: notch, physical: isPhysical, top: islandTop, wing: 0) }
+    private var rest: DropOutline { .rest(notch: notch, physical: isPhysical, top: islandTop, wing: 0).fitted(to: info) }
     /// The notch with the counter, which is what a drop leaves: its right side is further out.
     private var dormant: DropOutline {
-        .rest(notch: notch, physical: isPhysical, top: islandTop, wing: controller.pile.items.isEmpty ? 0 : Self.wingWidth)
+        .rest(notch: notch, physical: isPhysical, top: islandTop, wing: hasWing ? Self.wingWidth : 0).fitted(to: info)
     }
+
+    private var hasWing: Bool { showsCounter && !controller.pile.items.isEmpty }
 
     private func outline(_ state: WormholeState, isTracking: Bool, approach: CGPoint?) -> DropOutline {
         let isOpen = isSpread && (state == .openPick || state == .draggingOut)
@@ -192,16 +204,15 @@ struct WormholeView: View {
         let glow = min(1, max(outline.shoulder, outline.depth, 0) / 6)
         return ZStack(alignment: .top) {
             // At rest an island is all macOS's, which draws its own above every window, unless it holds the counter.
-            liquid(outline, glow: glow).opacity(islandTop > 0 && controller.pile.items.isEmpty ? glow : 1)
+            liquid(outline, glow: glow).opacity(islandTop > 0 && !hasWing ? glow : 1)
             if reduceMotion {
                 // Nothing stretches: the capsule fades in and out, also to receive a drop.
-                liquid(capsule, glow: 1).opacity(state == .dormant || state == .attentive ? 0 : 1)
+                liquid(capsule, glow: 1).opacity([.dormant, .attentive, .overHole].contains(state) ? 0 : 1)
             }
         }
         .background(alignment: .top) {
-            if [.attentive, .openDrop, .openWide].contains(state) {
-                let size = state == .attentive ? CGSize(width: max(notch.width, NotchGeometry.virtualSize.width) + 2 * Self.catchMargin, height: Self.catchHeight)
-                    : NotchGeometry.openSize
+            if [.attentive, .openDrop, .openWide, .overHole].contains(state) {
+                let size = state == .attentive || state == .overHole ? NotchGeometry.catchSize(info) : NotchGeometry.dropSize(info)
                 DropTarget(controller: controller)
                     .frame(maxWidth: state == .openWide ? .infinity : size.width, maxHeight: state == .openWide ? .infinity : size.height)
             }
@@ -216,12 +227,14 @@ struct WormholeView: View {
         }
     }
 
+    private var rim: Color { glowColor.color.opacity(min(max(glowIntensity, 0), 1)) }
+
     /// The black shape, with a colored rim and a halo that tell it apart from dark backgrounds.
     private func liquid(_ outline: DropOutline, glow: CGFloat) -> some View {
         ZStack {
-            DropShape(outline: outline, closed: false).stroke(glowColor.color, lineWidth: 5).blur(radius: 6).opacity(glow * 0.9)
+            DropShape(outline: outline, closed: false).stroke(rim, lineWidth: 5).blur(radius: 6).opacity(glow * 0.9)
             DropShape(outline: outline).fill(.black)
-            DropShape(outline: outline, closed: false).stroke(glowColor.color.opacity(0.7), lineWidth: 1).opacity(glow)
+            DropShape(outline: outline, closed: false).stroke(rim.opacity(0.7), lineWidth: 1).opacity(glow)
         }
     }
 
@@ -229,7 +242,7 @@ struct WormholeView: View {
     private func droplet(from edge: CGFloat) -> some View {
         Circle()
             .fill(.black)
-            .stroke(glowColor.color.opacity(0.7), lineWidth: 1)
+            .stroke(rim.opacity(0.7), lineWidth: 1)
             .frame(width: 10, height: 10)
             .keyframeAnimator(initialValue: 0.0, trigger: evictions) { content, t in
                 content
@@ -242,7 +255,7 @@ struct WormholeView: View {
             .accessibilityHidden(true)
     }
 
-    private func inPanel(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x + NotchGeometry.panelSize.width / 2, y: p.y) }
+    private func inPanel(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x + NotchGeometry.panelSize(info).width / 2, y: p.y) }
 
     // MARK: Gestures
 
@@ -255,13 +268,13 @@ struct WormholeView: View {
                 await step(Drop(tip: 0, depth: 46, spread: 44), 90)
                 if !Task.isCancelled { isSpread = true }
             }
-        case .attentive, .openDrop, .openWide:
+        case .attentive, .openDrop, .openWide, .overHole:
             stopGesture()
             isSpread = false
         case .dormant:
             isSpread = false
             // After a drop the gesture that swallows or spits it is still playing.
-            if old != .openDrop && old != .openWide { stopGesture() }
+            if ![.openDrop, .openWide, .overHole].contains(old) { stopGesture() }
         case .draggingOut:
             stopGesture()
         }
@@ -275,7 +288,10 @@ struct WormholeView: View {
         let added = controller.pile.items.first { !old.ids.contains($0.id) }
         if new.evict != old.evict && !reduceMotion { evictions += 1 }
         if new.reject != old.reject {
-            if old.state == .openDrop { spit() } else { shakes += 1 }
+            // The hole shakes instead when it was dropped there.
+            if old.state == .openDrop { spit() } else if old.state != .overHole { shakes += 1 }
+        } else if old.state == .overHole, added != nil || new.promised != old.promised {
+            comeOut()
         } else if old.state == .openWide, added != nil || new.promised != old.promised {
             swallowFromAfar()
         } else if old.state == .openDrop, added != nil || new.promised != old.promised {
@@ -343,6 +359,18 @@ struct WormholeView: View {
         }
     }
 
+    /// What fell in the hole by the cursor comes out in the notch.
+    private func comeOut() {
+        guard !reduceMotion else { return arrivals += 1 }
+        play {
+            await aim(at: 0)
+            await step(nil, 350)
+            await step(Drop(tip: 0, depth: 26, spread: 50), 130)
+            await step(nil, 200)
+            if !Task.isCancelled { await announce() }
+        }
+    }
+
     /// Opens wide and lets go: macOS flies the rejected content back.
     private func spit() {
         shakes += 1
@@ -399,7 +427,7 @@ struct WormholeView: View {
             }
         case .openDrop, .openWide:
             if reduceMotion { hint.transition(.opacity) }
-        case .dormant, .attentive:
+        case .dormant, .attentive, .overHole:
             EmptyView()
         }
     }
@@ -411,7 +439,14 @@ struct WormholeView: View {
     @ViewBuilder private var tiles: some View {
         if controller.pile.items.isEmpty { hint }
         if controller.row.openGroup == nil {
-            HStack(alignment: .top, spacing: 8) { tileRow }.transition(levelTransition)
+            Group {
+                if NotchGeometry.fits(controller.tiles.count, info) {
+                    HStack(alignment: .top, spacing: 8 * scale) { tileRow }
+                } else {
+                    scrollingTiles(leading: 16 * scale)
+                }
+            }
+            .transition(levelTransition)
         } else {
             openGroup.transition(levelTransition)
         }
@@ -422,13 +457,13 @@ struct WormholeView: View {
         guard !reduceMotion else { return .opacity }
         let items = controller.pile.items
         let index = items.firstIndex { $0.id == controller.row.openGroup } ?? controller.selection
-        let x = 0.5 + (Double(index) - Double(items.count - 1) / 2) * (ItemTile.side + 16) / NotchGeometry.openSize.width
+        let x = 0.5 + (Double(index) - Double(items.count - 1) / 2) * (ItemTile.side + 16) * scale / openSize.width
         return .scale(scale: 0.4, anchor: UnitPoint(x: x, y: 0.5)).combined(with: .opacity)
     }
 
     private var tileRow: some View {
         ForEach(Array(controller.tiles.enumerated()), id: \.element.id) { index, item in
-            ItemTile(controller: controller, item: item,
+            ItemTile(controller: controller, item: item, scale: scale,
                      files: item.files.compactMap { file in resolutions[file.id]?.url.map { ResolvedFile(id: file.id, url: $0) } },
                      missing: item.files.count { resolutions[$0.id] == .missing },
                      isSelected: index == controller.selection)
@@ -449,17 +484,22 @@ struct WormholeView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Volver a la pila")
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal) {
-                    LazyHStack(spacing: 8) { tileRow }  // fills the height: centered, like the pile
-                        .padding(.trailing, 12)
-                }
-                .scrollIndicators(.never)
-                .onChange(of: controller.selection) { _, selection in
-                    let tiles = controller.tiles
-                    guard tiles.indices.contains(selection) else { return }
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { proxy.scrollTo(tiles[selection].id) }
-                }
+            scrollingTiles(leading: 0)
+        }
+    }
+
+    private func scrollingTiles(leading: CGFloat) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 8 * scale) { tileRow }  // fills the height: centered, like the pile
+                    .padding(.leading, leading)
+                    .padding(.trailing, 12 * scale)
+            }
+            .scrollIndicators(.never)
+            .onChange(of: controller.selection) { _, selection in
+                let tiles = controller.tiles
+                guard tiles.indices.contains(selection) else { return }
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { proxy.scrollTo(tiles[selection].id) }
             }
         }
     }

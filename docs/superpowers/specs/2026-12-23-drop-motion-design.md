@@ -119,6 +119,8 @@ La gota puede acercarse y rodearlo, pero solo puede taparlo a partir del momento
 
 ## Agitar para guardar
 
+Desde el 2026-12-24 esto describe solo el modo "Sin agujero"; el resto está en `2026-12-24-shake-hole-design.md`.
+
 - Tres cambios de sentido seguidos durante un arrastre hacen de toda la pantalla el destino (`openWide`); otra sacudida lo anula.
 - El archivo no se toma en el momento de agitar, sino al soltar: macOS no deja cancelar el arrastre de otra app, y el archivo acabaría también donde se suelte.
 - Se apaga en Ajustes con "Agitar al arrastrar para guardar".
