@@ -17,20 +17,23 @@ public protocol PileStoring: AnyObject {
     }
 
     /// Puts `item` first and evicts the oldest beyond capacity. A file is in the pile only once: one that enters
-    /// again leaves the item it was in.
-    public func add(_ item: PileItem) {
+    /// again leaves the item it was in. Returns the evicted items.
+    @discardableResult public func add(_ item: PileItem) -> [PileItem] {
         let newPaths = Set(item.files.map(\.path))
         let merged = [item] + Self.filterFiles(of: items) { !newPaths.contains($0.path) }
-        for evicted in merged.dropFirst(Self.capacity) { deleteImageIfNeeded(evicted) }
+        let evicted = Array(merged.dropFirst(Self.capacity))
+        evicted.forEach(deleteImageIfNeeded)
         items = Array(merged.prefix(Self.capacity))
         store.save(items)
+        return evicted
     }
 
     /// Adds a file that arrives on its own to the item of the entry it belongs to, or starts that item.
-    public func add(_ file: FileRef, toEntry id: UUID) {
+    @discardableResult public func add(_ file: FileRef, toEntry id: UUID) -> [PileItem] {
         guard let i = items.firstIndex(where: { $0.id == id }) else { return add(PileItem(id: id, kind: .files([file]))) }
         items[i].kind = .files(items[i].files + [file])
         store.save(items)
+        return []
     }
 
     public func remove(id: UUID) {

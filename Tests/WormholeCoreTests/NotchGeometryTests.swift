@@ -20,7 +20,7 @@ import Testing
     }
 
     @Test func openRectAnchoredTop() {
-        #expect(NotchGeometry.openRect(Self.virtual) == CGRect(x: 780, y: 960, width: 360, height: 120))
+        #expect(NotchGeometry.openRect(Self.virtual) == CGRect(x: 768, y: 960, width: 384, height: 120))
     }
 
     @Test func externalScreenOffset() {

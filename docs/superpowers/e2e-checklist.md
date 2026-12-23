@@ -8,7 +8,7 @@
 - [ ] Pila llena: el sexto elemento expulsa al más antiguo.
 - [ ] Original borrado: el elemento aparece atenuado y se puede descartar.
 - [x] Reinicio de la app: la pila se conserva.
-- [ ] "Reducir movimiento" activado: sin rotaciones ni remolino.
+- [ ] "Reducir movimiento" activado: solo fundidos, sin estiramiento, seguimiento, rebote ni gotas.
 - [x] Ocultar el icono de la barra de menús y volver a Ajustes con clic derecho en el notch.
 - [ ] Revisión visual al píxel de todos los estados y animaciones.
 - [ ] Clic derecho en el notch tras abrir con hover abre Ajustes.
@@ -28,3 +28,11 @@
 - [ ] Un grupo de 12 archivos abierto se desplaza y no se sale de la cápsula.
 - [x] Varios adjuntos de Mail soltados a la vez forman un grupo.
 - [ ] Revisión visual al píxel del grupo cerrado y abierto, con y sin "Reducir movimiento".
+- [ ] Arrastrar un archivo despacio y rápido hacia el notch, desde ambos lados: la gota lo sigue.
+- [ ] Soltar uno, un grupo y un color no admitido: lo traga, traga en cadena y lo escupe.
+- [ ] Sacar una miniatura: el borde se estira tras ella y se suelta.
+- [ ] Cancelar un arrastre a medias: la gota se recoge.
+- [ ] Repetir gestos seguidos sin esperar al rebote.
+- [ ] La gota sobre fondo negro, fondo blanco y pantalla completa.
+- [ ] Un adjunto de Mail soltado llega con el agujero cerrado: bulto y pulso en el contador.
+- [x] Consumo de CPU nulo en reposo (medido en una copia aislada, sin vigilar el cursor).

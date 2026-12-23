@@ -104,4 +104,11 @@ struct PileTests {
         p.add(ref("/a"), toEntry: entry); p.remove(id: entry); p.add(ref("/b"), toEntry: entry)
         #expect(p.items.map { $0.files.map(\.path) } == [["/b"]])
     }
+
+    @Test func readdingAFileToAFullPileEvictsNothing() {
+        let last = file("/a"), p = make((0..<4).map { _ in text() } + [last])
+        #expect(p.add(file("/a")).isEmpty)
+        let oldest = p.items[4]
+        #expect(p.add(text()) == [oldest])
+    }
 }

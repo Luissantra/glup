@@ -16,7 +16,9 @@ public struct ScreenInfo: Equatable, Sendable {
 
 public enum NotchGeometry {
     public static let virtualSize = CGSize(width: 200, height: 32)
-    public static let openSize = CGSize(width: 360, height: 120)
+    public static let openSize = CGSize(width: 384, height: 120)
+    /// The transparent window: room around the open capsule for its shoulders, the drop and their rebound.
+    public static let panelSize = CGSize(width: 440, height: 176)
 
     public static func hasPhysicalNotch(_ s: ScreenInfo) -> Bool {
         s.auxiliaryTopLeft != nil && s.auxiliaryTopRight != nil
@@ -30,9 +32,13 @@ public enum NotchGeometry {
                       width: virtualSize.width, height: virtualSize.height)
     }
 
-    public static func openRect(_ s: ScreenInfo) -> CGRect {
-        CGRect(x: notchRect(s).midX - openSize.width / 2, y: s.frame.maxY - openSize.height,
-               width: openSize.width, height: openSize.height)
+    public static func openRect(_ s: ScreenInfo) -> CGRect { hanging(openSize, s) }
+
+    public static func panelRect(_ s: ScreenInfo) -> CGRect { hanging(panelSize, s) }
+
+    /// A rect of `size` hanging from the top edge, centered on the notch.
+    private static func hanging(_ size: CGSize, _ s: ScreenInfo) -> CGRect {
+        CGRect(x: notchRect(s).midX - size.width / 2, y: s.frame.maxY - size.height, width: size.width, height: size.height)
     }
 
     public static func screenIndex(containing p: CGPoint, in screens: [ScreenInfo]) -> Int? {

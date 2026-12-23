@@ -12,6 +12,12 @@ import WormholeCore
     private(set) var activeScreen: Int?
     /// Incremented on every rejected drop or paste; `WormholeView` shakes on it.
     private(set) var rejectPulse = 0
+    /// Incremented when a drop only promised its files: there is nothing to show yet.
+    private(set) var promisedPulse = 0
+    /// Incremented when a new item pushes the oldest out of the pile.
+    private(set) var evictPulse = 0
+    /// Screen of the last drop, where what arrives later is announced.
+    private(set) var lastDropScreen: Int?
     /// Open group and selected tile; back to the pile and its first tile on every opening of the pick row.
     private(set) var row = PickRow()
     /// What the pick row shows: the pile, or the files of the open group as one item each.
@@ -56,12 +62,14 @@ import WormholeCore
 
     /// Like `accept`, plus promised files, which land in the pile once their source app has written them.
     func acceptDrop(_ pasteboard: NSPasteboard) -> Bool {
+        lastDropScreen = activeScreen
         let entry = UUID()
         let promised = ClipboardBridge.receivePromises(from: pasteboard, store: store) { [weak self] file in
             guard let self else { return }
             guard let file else { return self.reject("Promised file not received") }
-            self.changePile { self.pile.add(file, toEntry: entry) }
+            self.changePile { self.noteEvicted(self.pile.add(file, toEntry: entry)) }
         }
+        if promised { promisedPulse += 1 }
         return promised || accept(pasteboard)
     }
 
@@ -71,8 +79,12 @@ import WormholeCore
             reject("Unsupported pasteboard content")
             return false
         }
-        changePile { pile.add(item) }
+        changePile { noteEvicted(pile.add(item)) }
         return true
+    }
+
+    private func noteEvicted(_ items: [PileItem]) {
+        if !items.isEmpty { evictPulse += 1 }
     }
 
     private func reject(_ reason: String) {

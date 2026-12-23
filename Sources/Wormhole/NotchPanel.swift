@@ -2,13 +2,13 @@ import AppKit
 import SwiftUI
 import WormholeCore
 
-/// Transparent panel covering `openRect` of one screen; the SwiftUI view draws the capsule inside, anchored to the notch.
+/// Transparent panel covering `panelRect` of one screen; the SwiftUI view draws the capsule inside, anchored to the notch.
 final class NotchPanel: NSPanel {
     private weak var controller: AppController?
 
     init(screenIndex: Int, controller: AppController) {
         let info = controller.screenInfos()[screenIndex]
-        super.init(contentRect: NotchGeometry.openRect(info), styleMask: [.borderless, .nonactivatingPanel],
+        super.init(contentRect: NotchGeometry.panelRect(info), styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
         self.controller = controller
         level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
@@ -19,7 +19,7 @@ final class NotchPanel: NSPanel {
         acceptsMouseMovedEvents = true  // lets HoverWatcher's local monitor see the cursor over the open capsule
         isReleasedWhenClosed = false
         let hosting = NSHostingView(rootView: WormholeView(controller: controller, screenIndex: screenIndex, info: info))
-        hosting.sizingOptions = []  // the panel keeps openRect; the view never resizes the window
+        hosting.sizingOptions = []  // the panel keeps panelRect; the view never resizes the window
         contentView = hosting
         layout(for: .dormant, info: info)
     }
@@ -54,7 +54,7 @@ final class NotchPanel: NSPanel {
     }
 
     func layout(for state: WormholeState, info: ScreenInfo) {
-        setFrame(NotchGeometry.openRect(info), display: false)
+        setFrame(NotchGeometry.panelRect(info), display: false)
         ignoresMouseEvents = state == .dormant
     }
 }

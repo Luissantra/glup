@@ -37,7 +37,7 @@ struct ItemTile: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8))
                 .overlay {
                     DragOutSource(controller: controller, item: item, files: files,
-                                  image: thumbnail ?? DragOutSourceView.placeholder(Self.placeholderSymbol(item.kind)),
+                                  image: thumbnail ?? DragOutSourceView.placeholder(for: item),
                                   onDragStart: { emerges += 1 })
                 }
                 .overlay {
@@ -98,6 +98,7 @@ struct ItemTile: View {
 
     private var name: String {
         if isMissing { return "No encontrado" }
+        if case .text = item.kind { return "Texto" }  // the tile already shows how it starts
         return missing > 0 ? "\(files.count) de \(item.files.count)" : item.displayName
     }
 
@@ -157,12 +158,27 @@ struct ItemTile: View {
     @ViewBuilder private var picture: some View {
         if let thumbnail {
             Image(nsImage: thumbnail).resizable().scaledToFit()
+        } else if case .text(let text) = item.kind {
+            // The text itself, so notes can be told apart.
+            Text(Self.excerpt(text))
+                .font(.system(size: Self.excerptSize))
+                .multilineTextAlignment(.leading)
+                .padding(6)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .background(.white.opacity(0.08))
         } else {
             Image(systemName: Self.placeholderSymbol(item.kind))
                 .font(.system(size: 24))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(.white.opacity(0.08))
         }
+    }
+
+    static let excerptSize: CGFloat = 9
+
+    /// What fits in a tile, without the blank lines or indentation it may start with.
+    static func excerpt(_ text: String) -> String {
+        String(text.prefix(400).trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
     }
 
     static func placeholderSymbol(_ kind: PileItem.Kind) -> String {
@@ -218,7 +234,7 @@ final class DragOutSourceView: NSView, NSDraggingSource {
         dragged = (item, Set(files.map(\.id)))
         let draggingItems = writers.enumerated().map { i, writer in
             let draggingItem = NSDraggingItem(pasteboardWriter: writer)
-            let image = i == 0 ? image : controller.thumbnails[files[i].id] ?? Self.placeholder(ItemTile.placeholderSymbol(item.kind))
+            let image = i == 0 ? image : controller.thumbnails[files[i].id] ?? Self.placeholder(for: item)
             draggingItem.setDraggingFrame(aspectFitFrame(for: image), contents: image)
             return draggingItem
         }
@@ -254,14 +270,21 @@ final class DragOutSourceView: NSView, NSDraggingSource {
                       width: fitted.width, height: fitted.height)
     }
 
-    /// The tile placeholder as an image: the SF Symbol on the tile's background, 56 pt.
-    static func placeholder(_ symbol: String) -> NSImage {
+    /// The tile without a thumbnail as an image: the start of a text, or the kind's symbol, on the tile's background.
+    static func placeholder(for item: PileItem) -> NSImage {
         NSImage(size: NSSize(width: ItemTile.side, height: ItemTile.side), flipped: false) { rect in
             NSColor(white: 0.08, alpha: 1).setFill()
             NSBezierPath(roundedRect: rect, xRadius: 8, yRadius: 8).fill()
+            if case .text(let text) = item.kind {
+                (ItemTile.excerpt(text) as NSString).draw(in: rect.insetBy(dx: 6, dy: 6), withAttributes: [
+                    .font: NSFont.systemFont(ofSize: ItemTile.excerptSize),
+                    .foregroundColor: NSColor.white.withAlphaComponent(0.85),
+                ])
+                return true
+            }
             let config = NSImage.SymbolConfiguration(pointSize: 24, weight: .regular)
                 .applying(NSImage.SymbolConfiguration(paletteColors: [.white.withAlphaComponent(0.85)]))
-            guard let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+            guard let image = NSImage(systemSymbolName: ItemTile.placeholderSymbol(item.kind), accessibilityDescription: nil)?
                 .withSymbolConfiguration(config) else { return true }
             image.draw(in: NSRect(x: rect.midX - image.size.width / 2, y: rect.midY - image.size.height / 2,
                                   width: image.size.width, height: image.size.height))

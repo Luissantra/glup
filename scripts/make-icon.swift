@@ -14,37 +14,27 @@ func render(_ px: Int) -> Data {
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
     let s = CGFloat(px)
-    // Squircle with the standard 10 % margin, then the motif scaled from the 18 pt menu bar drawing.
+    // Squircle with the standard 10 % margin; inside it, y grows downwards in units of the body's side.
     let body = NSRect(x: s * 0.1, y: s * 0.1, width: s * 0.8, height: s * 0.8)
-    NSColor(white: 0.1, alpha: 1).setFill()
-    NSBezierPath(roundedRect: body, xRadius: body.width * 0.225, yRadius: body.width * 0.225).fill()
-    let k = body.width * 0.8 / 18
-    let c = NSPoint(x: body.midX, y: body.midY)
-    let light = NSColor(white: 0.9, alpha: 1)
-    func ring() -> NSBezierPath {
-        let r = NSBezierPath(ovalIn: NSRect(x: -8.5 * k, y: -3 * k, width: 17 * k, height: 6 * k))
-        r.lineWidth = 1.6 * k
-        var t = AffineTransform(translationByX: c.x, byY: c.y)
-        t.rotate(byDegrees: -20)
-        r.transform(using: t)
-        return r
-    }
-    light.setStroke()
-    ring().stroke()  // whole ring, then a black disc with a light rim hides its back half
+    func p(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: body.minX + x * body.width, y: body.maxY - y * body.height) }
+    let squircle = NSBezierPath(roundedRect: body, xRadius: body.width * 0.225, yRadius: body.width * 0.225)
+    NSColor(white: 0.95, alpha: 1).setFill()
+    squircle.fill()
+    squircle.addClip()
+    // The black edge stretches into a drop.
     NSColor.black.setFill()
-    let disc = NSBezierPath(ovalIn: NSRect(x: c.x - 5 * k, y: c.y - 5 * k, width: 10 * k, height: 10 * k))
-    disc.fill()
-    disc.lineWidth = 0.6 * k
-    disc.stroke()
-    // Front half of the ring (lower side) passes over the disc.
-    NSGraphicsContext.saveGraphicsState()
-    var t = AffineTransform(translationByX: c.x, byY: c.y)
-    t.rotate(byDegrees: -20)
-    let clip = NSBezierPath(rect: NSRect(x: -20 * k, y: -20 * k, width: 40 * k, height: 20 * k))
-    clip.transform(using: t)
-    clip.addClip()
-    ring().stroke()
-    NSGraphicsContext.restoreGraphicsState()
+    let edge = NSBezierPath()
+    edge.move(to: p(0, 0))
+    edge.line(to: p(1, 0))
+    edge.line(to: p(1, 0.24))
+    edge.curve(to: p(0.5, 0.63), controlPoint1: p(0.7, 0.24), controlPoint2: p(0.7, 0.63))
+    edge.curve(to: p(0, 0.24), controlPoint1: p(0.3, 0.63), controlPoint2: p(0.3, 0.24))
+    edge.close()
+    edge.fill()
+    // The drop that comes off it, the only color.
+    NSColor(srgbRed: 0.45, green: 0.38, blue: 1, alpha: 1).setFill()
+    let r = 0.075 * body.width, c = p(0.5, 0.78)
+    NSBezierPath(ovalIn: NSRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)).fill()
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])!
 }
