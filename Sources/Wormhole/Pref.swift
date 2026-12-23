@@ -16,6 +16,8 @@ extension Pref<Bool> {
     static let hoverOpens = Pref(key: "hoverOpens", initial: true)
     static let leansTowardCursor = Pref(key: "leansTowardCursor", initial: true)
     static let shakeToDrop = Pref(key: "shakeToDrop", initial: true)
+    /// What is dropped in the hole by the cursor is seen falling in.
+    static let holeSwallows = Pref(key: "holeSwallows", initial: true)
     /// What is taken out or copied stays in the pile.
     static let keepsTaken = Pref(key: "keepsTaken", initial: false)
     static let showsCounter = Pref(key: "showsCounter", initial: true)

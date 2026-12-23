@@ -41,20 +41,18 @@ final class DropTargetView: NSView {
     }
 
     override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool {
-        sender.animatesToDestination = isHole ? HoleMotion.current == .full : controller?.state == .openWide
+        sender.animatesToDestination = !isHole && controller?.state == .openWide
         return true
     }
 
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
         guard let controller else { return false }
-        let isAccepted = controller.acceptDrop(sender.draggingPasteboard)
-        if isHole { controller.closeHole(isAccepted ? .swallowed : .rejected) }
+        let isAccepted = isHole ? controller.acceptDropInHole(sender.draggingPasteboard) : controller.acceptDrop(sender.draggingPasteboard)
         guard isAccepted else { return false }
         if sender.animatesToDestination {
-            // macOS flies what was dropped into the hole, or far from the notch into it.
-            let y = isHole ? bounds.midY - HoleLook.current.throat : bounds.maxY - 16
-            let end = NSRect(x: bounds.midX - 8, y: y - 8, width: 16, height: 16)
-            sender.enumerateDraggingItems(for: self, classes: [NSPasteboardItem.self]) { item, _, _ in item.draggingFrame = end }
+            // macOS flies what was dropped far from the notch into it.
+            let notch = NSRect(x: bounds.midX - 8, y: bounds.maxY - 24, width: 16, height: 16)
+            sender.enumerateDraggingItems(for: self, classes: [NSPasteboardItem.self]) { item, _, _ in item.draggingFrame = notch }
         }
         controller.send(.dragEnded)
         return true

@@ -141,6 +141,7 @@ private struct PileSettings: View {
     @AppStorage(.shakeSensitivity) private var shakeSensitivity
     @AppStorage(HoleMotion.key) private var holeMotion = HoleMotion.full
     @AppStorage(HoleLook.key) private var holeLook = HoleLook.mesh
+    @AppStorage(.holeSwallows) private var holeSwallows
     @AppStorage(.capacity) private var capacity
     @AppStorage(.keepsTaken) private var keepsTaken
     /// The limit to confirm, as it evicts items.
@@ -200,6 +201,7 @@ private struct PileSettings: View {
                             Text("Agujero negro").tag(HoleLook.blackHole)
                         }
                     }
+                    if holeMotion == .full { Toggle("Animar cómo se traga lo que sueltas", isOn: $holeSwallows) }
                 }
             }
         }

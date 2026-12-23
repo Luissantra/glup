@@ -25,6 +25,8 @@ struct WormholeView: View {
     /// Bumped to play the shake, the counter's pulse and the falling droplet.
     @State private var shakes = 0
     @State private var arrivals = 0
+    /// What the counter shows while what was dropped in the hole by the cursor has not come out yet.
+    @State private var heldCount: Int?
     @State private var evictions = 0
     /// Color of the rim and the halo.
     @AppStorage(GlowColor.key) private var glowColor = GlowColor.violet
@@ -42,6 +44,8 @@ struct WormholeView: View {
     private static let follow = Animation.interactiveSpring(response: 0.2, dampingFraction: 0.72)
     /// Between the steps of a gesture.
     private static let snap = Animation.spring(duration: 0.16, bounce: 0.1)
+    /// Between those of what comes out of the notch by itself, with nothing in the hand to keep up with.
+    private static let emerge = Animation.spring(duration: 0.45, bounce: 0.1)
     /// Width of the black wing (or pill, on virtual screens) holding the content dot and count.
     static let wingWidth: CGFloat = 28
 
@@ -52,6 +56,7 @@ struct WormholeView: View {
         var tip: CGFloat
         var depth: CGFloat
         var spread: CGFloat
+        var isSlow = false
     }
 
     private struct Swallowed: Identifiable {
@@ -95,7 +100,7 @@ struct WormholeView: View {
                 SwallowedImage(image: item.image, from: inPanel(item.from), to: inPanel(CGPoint(x: item.from.x / 3, y: 12)),
                                delay: item.delay)
             }
-            if !items.isEmpty && showsCounter { badge(count: items.count, isShown: state == .dormant) }
+            if hasWing { badge(count: shownCount, isShown: state == .dormant) }
         }
         // Reject: three ±6 pt cycles, or a fade dip with Reduce Motion. Both rest at t = 0 and t = 1.
         .keyframeAnimator(initialValue: 0.0, trigger: shakes) { [reduceMotion] content, t in
@@ -107,10 +112,10 @@ struct WormholeView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onAppear { controller.openSettingsAction = { openSettings() } }
-        .animation(reduceMotion ? Self.fade : gesture != nil ? Self.snap
+        .animation(reduceMotion ? Self.fade : gesture != nil ? (gesture?.isSlow == true ? Self.emerge : Self.snap)
             : outline.depth != 0 && (isTracking || approach != nil) ? Self.follow : Self.settle, value: outline)
         .animation(reduceMotion ? Self.fade : Self.settle, value: state)
-        .animation(reduceMotion ? Self.fade : Self.settle, value: items.count)
+        .animation(reduceMotion ? Self.fade : Self.settle, value: shownCount)
         .animation(reduceMotion ? Self.fade : Self.settle, value: controller.row.openGroup)
         .task(id: isTracking) {
             // Only while a drag is in flight, so nothing runs at rest.
@@ -186,7 +191,8 @@ struct WormholeView: View {
         .rest(notch: notch, physical: isPhysical, top: islandTop, wing: hasWing ? Self.wingWidth : 0).fitted(to: info)
     }
 
-    private var hasWing: Bool { showsCounter && !controller.pile.items.isEmpty }
+    private var hasWing: Bool { showsCounter && shownCount > 0 }
+    private var shownCount: Int { heldCount ?? controller.pile.items.count }
 
     private func outline(_ state: WormholeState, isTracking: Bool, approach: CGPoint?) -> DropOutline {
         let isOpen = isSpread && (state == .openPick || state == .draggingOut)
@@ -291,11 +297,11 @@ struct WormholeView: View {
             // The hole shakes instead when it was dropped there.
             if old.state == .openDrop { spit() } else if old.state != .overHole { shakes += 1 }
         } else if old.state == .overHole, added != nil || new.promised != old.promised {
-            comeOut()
+            comeOut(after: old.ids.count)
         } else if old.state == .openWide, added != nil || new.promised != old.promised {
             swallowFromAfar()
         } else if old.state == .openDrop, added != nil || new.promised != old.promised {
-            swallow(added.map(images) ?? [])
+            swallow(added.map(controller.images) ?? [])
         } else if isLate, added != nil || new.files > old.files {
             play { await announce() }
         }
@@ -313,6 +319,7 @@ struct WormholeView: View {
     private func stopGesture() {
         gestureTask?.cancel()
         gesture = nil
+        heldCount = nil
     }
 
     /// Puts the flat edge's tip where the next drop comes out, unseen, so it does not slide there from the last one.
@@ -359,16 +366,19 @@ struct WormholeView: View {
         }
     }
 
-    /// What fell in the hole by the cursor comes out in the notch.
-    private func comeOut() {
+    /// What fell in the hole by the cursor comes out in the notch, slides to the counter and only then counts.
+    private func comeOut(after count: Int) {
         guard !reduceMotion else { return arrivals += 1 }
         play {
             await aim(at: 0)
-            await step(nil, 350)
-            await step(Drop(tip: 0, depth: 26, spread: 50), 130)
-            await step(nil, 200)
-            if !Task.isCancelled { await announce() }
+            await step(nil, HoleMotion.swallows ? 700 : 150)
+            await step(Drop(tip: 0, depth: 20, spread: 38, isSlow: true), 380)
+            if showsCounter { await step(Drop(tip: notch.width / 2 - 12, depth: 13, spread: 28, isSlow: true), 300) }
+            guard !Task.isCancelled else { return }
+            heldCount = nil
+            arrivals += 1
         }
+        heldCount = count
     }
 
     /// Opens wide and lets go: macOS flies the rejected content back.
@@ -396,24 +406,6 @@ struct WormholeView: View {
         let tip = notch.width / 2
         await aim(at: tip)
         await step(Drop(tip: tip, depth: 9, spread: 24), 110)
-    }
-
-    /// What a swallowed item looks like, up to three images: the stored PNG, the files' icons, or the tile placeholder.
-    private func images(of item: PileItem) -> [NSImage] {
-        switch item.kind {
-        case .image(let name):
-            if let url = controller.store.imageURL(named: name), let image = NSImage(contentsOf: url) { return [image] }
-        case .files(let files):
-            let icons = files.prefix(3).compactMap { file -> NSImage? in
-                guard let url = FileReference.resolve(file.bookmark).url else { return nil }
-                let scoped = url.startAccessingSecurityScopedResource()
-                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                return NSWorkspace.shared.icon(forFile: url.path)
-            }
-            if !icons.isEmpty { return icons }
-        case .text: break
-        }
-        return [DragOutSourceView.placeholder(for: item)]
     }
 
     // MARK: Content

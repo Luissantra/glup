@@ -122,9 +122,40 @@ struct Approach: Equatable {
         Self.log.info("Drag shaken: \(String(describing: self.state), privacy: .public), hole \(self.hole != nil, privacy: .public)")
     }
 
-    func closeHole(_ ending: HolePanel.Ending) {
+    private func closeHole(_ ending: HolePanel.Ending) {
         hole?.finish(ending)
         hole = nil
+    }
+
+    /// Like `acceptDrop`, for the hole next to the cursor, which closes over what it gets.
+    func acceptDropInHole(_ pasteboard: NSPasteboard) -> Bool {
+        let last = pile.items.first?.id
+        guard acceptDrop(pasteboard) else {
+            closeHole(.rejected)
+            return false
+        }
+        // Nothing to show yet of files that are only promised.
+        let added = pile.items.first.flatMap { $0.id == last ? nil : $0 }
+        closeHole(HoleMotion.swallows ? .swallowed(added.map(images) ?? []) : .dismissed)
+        return true
+    }
+
+    /// What a swallowed item looks like, up to three images: the stored PNG, the files' icons, or the tile placeholder.
+    func images(of item: PileItem) -> [NSImage] {
+        switch item.kind {
+        case .image(let name):
+            if let url = store.imageURL(named: name), let image = NSImage(contentsOf: url) { return [image] }
+        case .files(let files):
+            let icons = files.prefix(3).compactMap { file -> NSImage? in
+                guard let url = FileReference.resolve(file.bookmark).url else { return nil }
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                return NSWorkspace.shared.icon(forFile: url.path)
+            }
+            if !icons.isEmpty { return icons }
+        case .text: break
+        }
+        return [DragOutSourceView.placeholder(for: item)]
     }
 
     /// The one way to open Settings: an agent app must activate first so the window comes to front.

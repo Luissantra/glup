@@ -15,7 +15,7 @@ Hoy toda la pantalla pasa a ser destino y no se ve dónde va a caer.
 - Se abre a un lado del cursor, hacia el notch, sin salirse de la pantalla ni pisar la zona del notch.
 - Se queda quieto, para poder apuntar.
 - Solo guardan el agujero y el notch; soltar en otro sitio deja el archivo allí con normalidad.
-- Al soltar, el agujero se traga el contenido y se cierra; después el notch se abomba y el contador late.
+- Al soltar, el agujero se traga el contenido y se cierra; después sale una gota por el notch, se desliza hasta el contador y solo entonces este sube.
 - El contenido va siempre al notch: el agujero no guarda nada.
 - Agitar otra vez, soltar fuera o cancelar el arrastre lo cierra.
 - Lo que no se admite lo sacude, y no se guarda.
@@ -34,6 +34,10 @@ Se elige en Ajustes, en "Agujero al agitar".
 - **Completo** (de partida): unos 120 pt, gira, crece al acercarse el cursor y succiona lo soltado.
 - **Discreto**: más pequeño y quieto, solo con fundidos.
 - **Sin agujero**: como hasta ahora, con toda la pantalla como destino.
+
+Con "Completo", lo soltado cae en espiral hasta la garganta, el agujero da un trago y se cierra con una onda, en algo más de un segundo.
+Se apaga en Ajustes con "Animar cómo se traga lo que sueltas"; sin ella, el agujero solo se cierra.
+De un grupo se ven caer hasta tres cosas, y de lo que aún no ha llegado (Mail, Fotos) ninguna.
 
 Con "Reducir movimiento" en macOS, "Completo" se comporta como "Discreto".
 "Agitar al arrastrar para guardar" sigue apagando el gesto entero.

@@ -43,6 +43,7 @@
 - [ ] Cambiar "Color del halo" en Ajustes, reiniciar la app y comprobar que se conserva; "Restablecer" vuelve al violeta.
 - [ ] Agitar un archivo lejos del notch: se abre el agujero a un lado del cursor, quieto y entero en la pantalla, también en esquinas, en pantalla completa y en un segundo monitor.
 - [ ] Soltar en el agujero: se lo traga y se cierra, el notch se abomba y el contador late.
+- [ ] Soltar uno, un grupo, una imagen y un texto en el agujero: caen en espiral hasta la garganta y se cierra con una onda; sin "Animar cómo se traga lo que sueltas", solo se cierra.
 - [ ] Con el agujero abierto, soltar sobre una carpeta: el archivo va a la carpeta, no a la pila, y el agujero se cierra.
 - [ ] Con el agujero abierto, soltar en el notch: entra como siempre.
 - [ ] Agitar otra vez, o cancelar con Esc: el agujero se cierra.
