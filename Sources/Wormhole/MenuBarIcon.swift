@@ -1,6 +1,6 @@
 import AppKit
 
-/// Wormhole motif: a drop coming off a black edge. Same drawing as scripts/make-icon.swift.
+/// Wormhole motif: a drop coming off a black edge. Same drawing as Resources/AppIcon.icon.
 enum MenuBarIcon {
     static func image() -> NSImage {
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in

@@ -15,7 +15,12 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN"/Wormhole "$APP/Contents/MacOS/"
 cp Resources/Info.plist "$APP/Contents/"
-[ -f Resources/AppIcon.icns ] && cp Resources/AppIcon.icns "$APP/Contents/Resources/"
+# Assets.car for current systems, AppIcon.icns for older ones. actool only takes absolute paths, and reports errors
+# without failing.
+xcrun actool "$PWD/Resources/AppIcon.icon" --compile "$PWD/$APP/Contents/Resources" --app-icon AppIcon \
+    --platform macosx --minimum-deployment-target 15.0 --output-partial-info-plist /dev/null --errors > build/actool.log
+[ -f "$APP/Contents/Resources/Assets.car" ] || { cat build/actool.log; exit 1; }
+cp Resources/THIRD-PARTY-NOTICES.txt "$APP/Contents/Resources/"
 for b in "$BIN"/*.bundle; do
     [ -e "$b" ] && cp -R "$b" "$APP/Contents/Resources/"
 done

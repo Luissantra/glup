@@ -1,31 +1,87 @@
-# Wormhole
+<p align="center">
+  <img src="docs/images/icon.png" width="128" alt="Icono de Wormhole: una gota negra que cae sobre fondo violeta">
+</p>
 
-Agujero en el notch del Mac donde soltar archivos, imágenes y texto para recogerlos después.
+<h1 align="center">Wormhole</h1>
 
-## Requisitos
+<p align="center">
+  Un agujero en el notch del Mac donde soltar archivos, imágenes y texto para recogerlos después.
+</p>
 
-- macOS 15 o posterior.
-- Xcode instalado en `/Applications/Xcode.app` (las Command Line Tools solas no bastan: faltan las macros de SwiftUI).
+<p align="center">
+  <a href="https://github.com/Luissantra/wormhole/releases/latest"><strong>Descargar para macOS</strong></a>
+</p>
 
-## Tests
+<p align="center">
+  <img src="docs/images/demo.gif" width="720" alt="Dos imágenes entran en el notch, que se estira hacia ellas y las traga; después se abre y una vuelve a salir">
+</p>
+
+## Qué hace
+
+- **Guarda lo que sueltas.** Arrastra algo hacia el notch: se estira hacia ello y se lo traga.
+- **Lo devuelve donde quieras.** Deja el cursor sobre el notch, se abre, y arrastras cada cosa a su destino.
+- **Mantiene juntos los grupos.** Varios archivos soltados a la vez entran y salen como uno.
+- **Funciona con el teclado.** `⌥ Espacio` lo abre, `⌘V` pega dentro y `Return` copia lo seleccionado.
+- **Conserva los últimos 5 elementos**, también al reiniciar.
+- **Funciona sin notch.** En otros monitores la gota sale del borde superior de la pantalla.
+
+Los archivos de tu Mac no se copian ni se mueven: Wormhole solo recuerda dónde están.
+Todo se queda en tu Mac: la app está aislada y no tiene acceso a la red.
+
+## Instalar
+
+Necesitas macOS 15 o posterior y un Mac con Apple Silicon.
+
+1. Descarga `Wormhole.dmg` de la [última versión](https://github.com/Luissantra/wormhole/releases/latest).
+2. Ábrelo y arrastra Wormhole a Aplicaciones.
+3. Abre Wormhole.
+   macOS avisará de que no puede verificarla, porque la app no está notarizada por Apple.
+4. Ve a Ajustes del Sistema > Privacidad y seguridad, baja hasta el aviso sobre Wormhole y pulsa **Abrir igualmente**.
+   Solo hace falta la primera vez.
+
+Wormhole no aparece en el Dock: vive en el notch y en la barra de menús.
+
+## Usar
+
+| Para | Haz esto |
+|---|---|
+| Guardar | Arrastra hacia el notch y suelta |
+| Abrir | Deja el cursor sobre el notch, o pulsa `⌥ Espacio` |
+| Sacar | Arrastra la miniatura fuera |
+| Moverte | `←` `→` |
+| Abrir un grupo | Clic, o `↓`; `↑` o `Esc` para volver |
+| Copiar y cerrar | `Return` |
+| Guardar el portapapeles | `⌘V` con la pila abierta |
+| Descartar | `⌫` |
+| Ajustes | Icono de la barra de menús, o clic derecho en el notch abierto |
+
+En Ajustes puedes cambiar el atajo, el color del halo, si el notch se acerca al ratón y si Wormhole se abre al iniciar sesión.
+
+## Desinstalar
+
+Sal de Wormhole y borra la app de Aplicaciones.
+Para borrar también lo guardado, elimina `~/Library/Containers/com.luissantra.Wormhole`.
+
+## Compilar
+
+Necesitas Xcode 26 o posterior en `/Applications/Xcode.app`; las Command Line Tools solas no bastan.
 
 ```sh
+scripts/build-app.sh            # build/Wormhole.app
+scripts/make-dmg.sh             # build/Wormhole.dmg
+
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 swift test
 ```
 
-## Compilar y ejecutar
+Cierra Wormhole antes de volver a abrirla: `open` no reinicia una app en marcha.
 
-Cierra la instancia en marcha antes de recompilar:
+La app se firma ad hoc, así que cada compilación cambia su identidad.
+Al actualizar, macOS puede dejar de encontrar archivos que ya estaban en la pila y olvidar "Abrir al iniciar sesión".
 
-```sh
-pkill -x Wormhole
-scripts/build-app.sh
-open build/Wormhole.app
-```
+El diseño y los planes están en [docs/superpowers](docs/superpowers).
+El icono se edita con Icon Composer en `Resources/AppIcon.icon`.
 
-## Firma ad hoc
+## Créditos
 
-La app se firma ad hoc, así que cada recompilación cambia su identidad de código.
-Tras recompilar, los marcadores de archivos de la pila pueden dejar de resolverse y el inicio de sesión puede dejar de reconocer la app.
-Para probar "Abrir al iniciar sesión", copia la app a `~/Applications` y ábrela desde allí.
+[KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts), de Sindre Sorhus (licencia MIT).
