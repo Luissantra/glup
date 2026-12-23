@@ -1,8 +1,25 @@
 import Foundation
 
+/// One file of the pile, kept by reference.
+public struct FileRef: Codable, Identifiable, Equatable, Sendable {
+    public let id: UUID
+    public var bookmark: Data
+    /// Path when it entered, for display name and dedupe.
+    public let path: String
+
+    public init(id: UUID = UUID(), bookmark: Data, path: String) {
+        self.id = id
+        self.bookmark = bookmark
+        self.path = path
+    }
+
+    public var displayName: String { (path as NSString).lastPathComponent }
+}
+
+/// What entered the pile in one go; takes one slot.
 public struct PileItem: Codable, Identifiable, Equatable, Sendable {
     public enum Kind: Codable, Equatable, Sendable {
-        case file(bookmark: Data, path: String)   // path = path at creation, for display name and dedupe
+        case files([FileRef])                     // never empty
         case text(String)
         case image(fileName: String)              // PNG in PileStore.imagesDirectory
     }
@@ -15,9 +32,16 @@ public struct PileItem: Codable, Identifiable, Equatable, Sendable {
         self.kind = kind
     }
 
+    /// Empty for text and images.
+    public var files: [FileRef] {
+        if case .files(let files) = kind { files } else { [] }
+    }
+
+    public var isGroup: Bool { files.count > 1 }
+
     public var displayName: String {
         switch kind {
-        case .file(_, let path): (path as NSString).lastPathComponent
+        case .files(let files): files.count == 1 ? files[0].displayName : "\(files.count) archivos"
         case .text(let text): String(text.prefix(40))
         case .image: "Imagen"
         }

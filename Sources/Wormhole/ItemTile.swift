@@ -4,17 +4,25 @@ import QuickLookThumbnailing
 import SwiftUI
 import WormholeCore
 
-/// One pile item in the open capsule: 56 pt thumbnail, name below, × on hover.
+/// A file of the pile found on disk.
+struct ResolvedFile: Equatable {
+    let id: UUID
+    let url: URL
+}
+
+/// One tile of the open capsule: 56 pt thumbnail, name below, × on hover. A group shows its first file on a stack.
 struct ItemTile: View {
     static let side: CGFloat = 56
+    /// Thumbnail of a group: smaller, so the files behind it show inside the same 56 pt.
+    private static let groupSide: CGFloat = 48
 
     let controller: AppController
     let item: PileItem
-    /// File to thumbnail: the resolved file or the stored PNG; nil for text and missing files.
-    let url: URL?
+    /// Those of the item's files that were found; empty for text and images.
+    let files: [ResolvedFile]
+    /// How many of the item's files were not.
+    let missing: Int
     let isSelected: Bool
-    let isMissing: Bool
-    let onDiscard: () -> Void
 
     @State private var isHovering = false
     /// Bumped when a drag of this tile starts, playing the emerge animation.
@@ -24,20 +32,23 @@ struct ItemTile: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            preview
+            face
                 .frame(width: Self.side, height: Self.side)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
                 .overlay {
-                    DragOutSource(controller: controller, item: item, url: url, isMissing: isMissing,
+                    DragOutSource(controller: controller, item: item, files: files,
                                   image: thumbnail ?? DragOutSourceView.placeholder(Self.placeholderSymbol(item.kind)),
                                   onDragStart: { emerges += 1 })
                 }
                 .overlay {
                     if isSelected { RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.85), lineWidth: 1) }
                 }
+                .overlay(alignment: .bottomTrailing) {
+                    if item.isGroup { counter }
+                }
                 .overlay(alignment: .topTrailing) {
                     if isHovering {
-                        Button(action: onDiscard) {
+                        Button(action: discard) {
                             Image(systemName: "xmark.circle.fill")
                                 .symbolRenderingMode(.palette)
                                 .foregroundStyle(.white.opacity(0.85), .black)
@@ -46,7 +57,7 @@ struct ItemTile: View {
                         .padding(3)  // inside the tile: never over the notch band nor outside the hover area
                     }
                 }
-            Text(isMissing ? "No encontrado" : item.displayName)
+            Text(name)
                 .font(.caption2)
                 .lineLimit(1)
                 .minimumScaleFactor(isMissing ? 0.8 : 1)  // "No encontrado" fits whole; names truncate
@@ -66,22 +77,84 @@ struct ItemTile: View {
             SpringKeyframe(1.0, duration: 0.35, spring: .init(duration: 0.35, bounce: 0.2))
         }
         .onHover { isHovering = $0 }
-        .task(id: url) {
-            guard let url, controller.thumbnails[item.id] == nil else { return }
-            let image = await Self.thumbnail(for: url, scale: displayScale)
-            if !Task.isCancelled { controller.thumbnails[item.id] = image }  // a removed item gets no entry back
+        .task(id: preview?.url) {
+            guard let preview, controller.thumbnails[preview.id] == nil else { return }
+            let image = await Self.thumbnail(for: preview.url, scale: displayScale)
+            if !Task.isCancelled { controller.thumbnails[preview.id] = image }  // a removed item gets no entry back
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(item.displayName)
-        .accessibilityValue(isMissing ? "No encontrado" : "")
+        .accessibilityLabel(spokenName)
+        .accessibilityValue(isMissing ? "No encontrado" : missing > 0 ? "\(missing) sin encontrar" : "")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityAction(named: "Descartar", onDiscard)
+        .accessibilityActions {
+            if item.isGroup { Button("Abrir grupo") { controller.click(item) } }
+            Button("Descartar", action: discard)
+        }
+    }
+
+    private func discard() { controller.remove(item) }
+
+    private var isMissing: Bool { missing > 0 && files.isEmpty }
+
+    private var name: String {
+        if isMissing { return "No encontrado" }
+        return missing > 0 ? "\(files.count) de \(item.files.count)" : item.displayName
+    }
+
+    private var spokenName: String {
+        guard item.isGroup else { return item.displayName }
+        let names = item.files.prefix(3).map(\.displayName).joined(separator: ", ")
+        return "Grupo de \(item.files.count) archivos: \(names)"
+    }
+
+    /// What the thumbnail shows: the first file found or the stored PNG; nil for text and missing files.
+    private var preview: ResolvedFile? {
+        if case .image(let name) = item.kind {
+            return controller.store.imageURL(named: name).map { ResolvedFile(id: item.id, url: $0) }
+        }
+        return files.first
     }
 
     /// Cached on the controller so a reopening shows it at once; none while the file cannot be resolved.
-    private var thumbnail: NSImage? { url == nil ? nil : controller.thumbnails[item.id] }
+    private var thumbnail: NSImage? { preview.flatMap { controller.thumbnails[$0.id] } }
 
-    @ViewBuilder private var preview: some View {
+    @ViewBuilder private var face: some View {
+        if item.isGroup {
+            ZStack(alignment: .leading) {
+                sheet(inset: 6, white: 0.22).offset(x: 8)
+                sheet(inset: 3, white: 0.32).offset(x: 4)
+                picture
+                    .frame(width: Self.groupSide, height: Self.groupSide)
+                    .background(Color(white: 0.08))
+                    .clipShape(RoundedRectangle(cornerRadius: 7))
+                    .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(.black, lineWidth: 1) }
+            }
+            .frame(width: Self.side, height: Self.side, alignment: .leading)
+        } else {
+            picture
+        }
+    }
+
+    /// A file behind the first one, of which only the right edge shows.
+    private func sheet(inset: CGFloat, white: Double) -> some View {
+        RoundedRectangle(cornerRadius: 7)
+            .fill(Color(white: white))
+            .strokeBorder(.black, lineWidth: 1)
+            .frame(width: Self.groupSide, height: Self.groupSide - 2 * inset)
+    }
+
+    private var counter: some View {
+        Text("\(item.files.count)")
+            .font(.caption2.weight(.semibold)).monospacedDigit()
+            .foregroundStyle(.black)
+            .padding(.horizontal, 4)
+            .frame(minWidth: 16, minHeight: 16)
+            .background(Color(white: 0.85), in: Capsule())
+            .background(Capsule().fill(.black).padding(-1))  // separates it from the thumbnail
+            .allowsHitTesting(false)
+    }
+
+    @ViewBuilder private var picture: some View {
         if let thumbnail {
             Image(nsImage: thumbnail).resizable().scaledToFit()
         } else {
@@ -94,7 +167,7 @@ struct ItemTile: View {
 
     static func placeholderSymbol(_ kind: PileItem.Kind) -> String {
         switch kind {
-        case .file: "doc"
+        case .files: "doc"
         case .image: "photo"
         case .text: "text.alignleft"
         }
@@ -110,48 +183,50 @@ struct ItemTile: View {
     }
 }
 
-/// Starts the system drag of one tile's item; a drop that takes it removes the item from the pile.
+/// Starts the system drag of one tile, all its files together; a drop that takes them removes them from the pile.
 final class DragOutSourceView: NSView, NSDraggingSource {
     private static let log = Logger(subsystem: "com.luissantra.Wormhole", category: "DragOutSourceView")
 
     weak var controller: AppController?
     var item: PileItem?
-    var url: URL?
-    var isMissing = false
+    var files: [ResolvedFile] = []
     var image: NSImage?
     var onDragStart: (() -> Void)?
 
-    /// The item being dragged and the file whose security scope the drag holds open.
-    private var draggedID: UUID?
-    private var scopedURL: URL?
+    /// The tile being dragged, those of its files that go in the drag, and the security scopes it holds open.
+    private var dragged: (item: PileItem, files: Set<UUID>)?
+    private var scopedURLs: [URL] = []
     private var gestureStarted = false
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func mouseDown(with event: NSEvent) {
         gestureStarted = false
-        draggedID = nil  // self-heals if a previous session never reported endedAt
+        dragged = nil  // self-heals if a previous session never reported endedAt
     }
 
-    /// A click without a drag selects the tile.
     override func mouseUp(with event: NSEvent) {
-        guard !gestureStarted, let controller, let item,
-              let index = controller.pile.items.firstIndex(where: { $0.id == item.id }) else { return }
-        controller.selection = index
+        if !gestureStarted, let item { controller?.click(item) }
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard !gestureStarted, draggedID == nil, !isMissing, let item, let controller,
-              let writer = ClipboardBridge.pasteboardWriter(for: item, fileURL: url, store: controller.store) else { return }
+        guard !gestureStarted, dragged == nil, let item, let controller else { return }
+        let writers = ClipboardBridge.pasteboardWriters(for: item, fileURLs: files.map(\.url), store: controller.store)
+        guard !writers.isEmpty else { return }  // nothing found on disk
         gestureStarted = true
-        if case .file = item.kind, let url, url.startAccessingSecurityScopedResource() { scopedURL = url }
-        draggedID = item.id
-        let draggingItem = NSDraggingItem(pasteboardWriter: writer)
-        draggingItem.setDraggingFrame(aspectFitFrame(for: image), contents: image)
+        scopedURLs = files.map(\.url).filter { $0.startAccessingSecurityScopedResource() }
+        dragged = (item, Set(files.map(\.id)))
+        let draggingItems = writers.enumerated().map { i, writer in
+            let draggingItem = NSDraggingItem(pasteboardWriter: writer)
+            let image = i == 0 ? image : controller.thumbnails[files[i].id] ?? Self.placeholder(ItemTile.placeholderSymbol(item.kind))
+            draggingItem.setDraggingFrame(aspectFitFrame(for: image), contents: image)
+            return draggingItem
+        }
         // Before the session starts, so the capsule is already in draggingOut when the cursor leaves it.
         controller.send(.dragOutBegan)
         onDragStart?()
-        beginDraggingSession(with: [draggingItem], event: event, source: self)
+        let session = beginDraggingSession(with: draggingItems, event: event, source: self)
+        if draggingItems.count > 1 { session.draggingFormation = .pile }
     }
 
     /// Nothing inside the app takes the item: dropping it back on the capsule cancels the drag.
@@ -161,13 +236,13 @@ final class DragOutSourceView: NSView, NSDraggingSource {
     }
 
     func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
-        scopedURL?.stopAccessingSecurityScopedResource()
-        scopedURL = nil
-        if operation != [], let id = draggedID {
-            controller?.pile.remove(id: id)
+        scopedURLs.forEach { $0.stopAccessingSecurityScopedResource() }
+        scopedURLs = []
+        if operation != [], let dragged {
+            controller?.remove(dragged.item, files: dragged.files)
             Self.log.info("Dragged item out of the pile")
         }
-        draggedID = nil
+        dragged = nil
         controller?.send(.dragOutEnded)
     }
 
@@ -198,8 +273,7 @@ final class DragOutSourceView: NSView, NSDraggingSource {
 struct DragOutSource: NSViewRepresentable {
     let controller: AppController
     let item: PileItem
-    let url: URL?
-    let isMissing: Bool
+    let files: [ResolvedFile]
     let image: NSImage
     let onDragStart: () -> Void
 
@@ -208,8 +282,7 @@ struct DragOutSource: NSViewRepresentable {
     func updateNSView(_ view: DragOutSourceView, context: Context) {
         view.controller = controller
         view.item = item
-        view.url = url
-        view.isMissing = isMissing
+        view.files = files
         view.image = image
         view.onDragStart = onDragStart
     }

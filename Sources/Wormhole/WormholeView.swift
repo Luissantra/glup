@@ -8,7 +8,7 @@ struct WormholeView: View {
     let screenIndex: Int
     let info: ScreenInfo
 
-    /// File bookmarks resolved when the pick row opens, not per frame; kept on close so a reopening starts from them.
+    /// By file id. Resolved when the pick row opens, not per frame; kept on close so a reopening starts from them.
     @State private var resolutions: [UUID: FileResolution] = [:]
     /// Image of the item being swallowed; removed on appear so its removal transition plays.
     @State private var swallowed: NSImage?
@@ -70,10 +70,12 @@ struct WormholeView: View {
         .onAppear { controller.openSettingsAction = { openSettings() } }
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : Self.spring, value: state)
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : Self.spring, value: items.count)
-        .onChange(of: showsTiles ? items.map(\.id) : [], initial: true) { _, ids in
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : Self.spring, value: controller.row.openGroup)
+        .onChange(of: showsTiles ? items.flatMap(\.files).map(\.id) : [], initial: true) { _, ids in
             if !ids.isEmpty { resolveFiles() }
         }
-        .onChange(of: items.map(\.id)) { _, ids in
+        .onChange(of: items.map(\.id) + items.flatMap(\.files).map(\.id)) { _, ids in
+            let ids = Set(ids)
             controller.thumbnails = controller.thumbnails.filter { ids.contains($0.key) }
         }
         .onChange(of: Pulses(ids: items.map(\.id), reject: controller.rejectPulse,
@@ -143,7 +145,7 @@ struct WormholeView: View {
                     case .openDrop:
                         Swirl(reduceMotion: reduceMotion)
                     case .openPick, .draggingOut:
-                        tiles(items)
+                        tiles
                     case .dormant, .attentive:
                         EmptyView()
                     }
@@ -191,10 +193,11 @@ struct WormholeView: View {
     /// What the swallowed item looks like: the stored PNG, the file's icon, or the tile placeholder.
     private func image(of item: PileItem) -> NSImage {
         switch item.kind {
-        case .image:
-            if let url = url(of: item, nil), let image = NSImage(contentsOf: url) { return image }
-        case .file(let bookmark, _):
-            switch FileReference.resolve(bookmark) {
+        case .image(let name):
+            if let url = controller.store.imageURL(named: name), let image = NSImage(contentsOf: url) { return image }
+        case .files(let files):
+            guard let first = files.first else { break }
+            switch FileReference.resolve(first.bookmark) {
             case .ok(let url), .refreshed(let url, _):
                 let scoped = url.startAccessingSecurityScopedResource()
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -206,17 +209,55 @@ struct WormholeView: View {
         return DragOutSourceView.placeholder(ItemTile.placeholderSymbol(item.kind))
     }
 
-    @ViewBuilder private func tiles(_ items: [PileItem]) -> some View {
-        if items.isEmpty {
+    @ViewBuilder private var tiles: some View {
+        if controller.pile.items.isEmpty {
             Text("Suelta aquí").font(.caption).foregroundStyle(.white.opacity(0.4))
         }
-        HStack(alignment: .top, spacing: 8) {
-            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                let resolution = resolutions[item.id]
-                ItemTile(controller: controller, item: item, url: url(of: item, resolution),
-                         isSelected: index == controller.selection,
-                         isMissing: resolution == .missing,
-                         onDiscard: { controller.pile.remove(id: item.id) })
+        if controller.row.openGroup == nil {
+            HStack(alignment: .top, spacing: 8) { tileRow }.transition(levelTransition)
+        } else {
+            openGroup.transition(levelTransition)
+        }
+    }
+
+    /// Between the pile and an open group.
+    private var levelTransition: AnyTransition {
+        reduceMotion ? .opacity : .scale(scale: 0.9).combined(with: .opacity)
+    }
+
+    private var tileRow: some View {
+        ForEach(Array(controller.tiles.enumerated()), id: \.element.id) { index, item in
+            ItemTile(controller: controller, item: item,
+                     files: item.files.compactMap { file in resolutions[file.id]?.url.map { ResolvedFile(id: file.id, url: $0) } },
+                     missing: item.files.count { resolutions[$0.id] == .missing },
+                     isSelected: index == controller.selection)
+        }
+    }
+
+    /// Back button and the group's files, scrolling sideways when they do not fit.
+    private var openGroup: some View {
+        HStack(spacing: 0) {
+            Button { controller.closeGroup() } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Self.foreground)
+                    .frame(width: 32)
+                    .frame(maxHeight: .infinity)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Volver a la pila")
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: 8) { tileRow }  // fills the height: centered, like the pile
+                        .padding(.trailing, 12)
+                }
+                .scrollIndicators(.never)
+                .onChange(of: controller.selection) { _, selection in
+                    let tiles = controller.tiles
+                    guard tiles.indices.contains(selection) else { return }
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { proxy.scrollTo(tiles[selection].id) }
+                }
             }
         }
     }
@@ -233,22 +274,15 @@ struct WormholeView: View {
         .accessibilityLabel(count == 1 ? "1 elemento en Wormhole" : "\(count) elementos en Wormhole")
     }
 
-    private func url(of item: PileItem, _ resolution: FileResolution?) -> URL? {
-        switch (item.kind, resolution) {
-        case (.file, .ok(let url)?), (.file, .refreshed(let url, _)?): url
-        case (.image(let name), _): controller.store.imageURL(named: name)
-        default: nil
-        }
-    }
-
     private func resolveFiles() {
         var result: [UUID: FileResolution] = [:]
-        for item in controller.pile.items {
-            guard case .file(let bookmark, _) = item.kind else { continue }
-            let resolution = FileReference.resolve(bookmark)
-            if case .refreshed(_, let fresh) = resolution { controller.pile.updateBookmark(id: item.id, to: fresh) }
-            result[item.id] = resolution
+        var fresh: [UUID: Data] = [:]
+        for file in controller.pile.items.flatMap(\.files) {
+            let resolution = FileReference.resolve(file.bookmark)
+            if case .refreshed(_, let bookmark) = resolution { fresh[file.id] = bookmark }
+            result[file.id] = resolution
         }
+        controller.pile.updateBookmarks(fresh)
         resolutions = result
     }
 }

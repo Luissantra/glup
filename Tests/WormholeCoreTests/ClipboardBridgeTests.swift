@@ -19,15 +19,19 @@ import Testing
         return url
     }
 
-    private func paths(_ items: [PileItem]) -> [String] {
-        items.compactMap { if case .file(_, let p) = $0.kind { p } else { nil } }
+    private func paths(_ item: PileItem?) -> [String] { item?.files.map(\.path) ?? [] }
+
+    @Test func filesDroppedTogetherAreOneItem() throws {
+        let files = try (0..<8).map { try tmpFile("\($0).txt") }
+        pb.clearContents(); pb.writeObjects(files.map { $0 as NSURL })
+        #expect(paths(ClipboardBridge.item(from: pb, store: store)) == files.map(\.path))
+        pb.releaseGlobally()
     }
 
-    @Test func readsMultipleFiles() throws {
-        let a = try tmpFile("a.txt"), b = try tmpFile("b.txt")
-        pb.clearContents(); pb.writeObjects([a as NSURL, b as NSURL])
-        let items = ClipboardBridge.items(from: pb, store: store)
-        #expect(paths(items) == [a.path, b.path])
+    @Test func sameFileTwiceInOneDropCountsOnce() throws {
+        let a = try tmpFile("a.txt")
+        pb.clearContents(); pb.writeObjects([a as NSURL, a as NSURL])
+        #expect(paths(ClipboardBridge.item(from: pb, store: store)) == [a.path])
         pb.releaseGlobally()
     }
 
@@ -35,15 +39,14 @@ import Testing
         let folder = dir.appendingPathComponent("folder", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         pb.clearContents(); pb.writeObjects([folder as NSURL])
-        #expect(paths(ClipboardBridge.items(from: pb, store: store)) == [folder.path])
+        #expect(paths(ClipboardBridge.item(from: pb, store: store)) == [folder.path])
         pb.releaseGlobally()
     }
 
     @Test func filesWinOverText() throws {
         let a = try tmpFile("a.txt")
         pb.clearContents(); pb.writeObjects([a as NSURL]); pb.setString("hola", forType: .string)
-        let items = ClipboardBridge.items(from: pb, store: store)
-        #expect(items.count == 1 && paths(items) == [a.path])
+        #expect(paths(ClipboardBridge.item(from: pb, store: store)) == [a.path])
         pb.releaseGlobally()
     }
 
@@ -52,16 +55,14 @@ import Testing
             NSColor.red.setFill(); rect.fill(); return true
         }
         pb.clearContents(); pb.writeObjects([image])
-        let items = ClipboardBridge.items(from: pb, store: store)
-        #expect(items.count == 1)
-        guard case .image(let name) = items.first?.kind else { Issue.record("not an image"); return }
+        guard case .image(let name) = ClipboardBridge.item(from: pb, store: store)?.kind else { Issue.record("not an image"); return }
         #expect(FileManager.default.fileExists(atPath: store.imagesDirectory.appendingPathComponent(name).path))
         pb.releaseGlobally()
     }
 
     @Test func readsText() {
         pb.clearContents(); pb.setString("hola", forType: .string)
-        #expect(ClipboardBridge.items(from: pb, store: store).map(\.kind) == [.text("hola")])
+        #expect(ClipboardBridge.item(from: pb, store: store)?.kind == .text("hola"))
         pb.releaseGlobally()
     }
 
@@ -71,7 +72,7 @@ import Testing
         pb.clearContents()
         pb.setString("hola", forType: .string)
         pb.setData(view.dataWithPDF(inside: view.bounds), forType: .pdf)
-        #expect(ClipboardBridge.items(from: pb, store: store).map(\.kind) == [.text("hola")])
+        #expect(ClipboardBridge.item(from: pb, store: store)?.kind == .text("hola"))
         pb.releaseGlobally()
     }
 
@@ -84,37 +85,37 @@ import Testing
         pb.setData(image.tiffRepresentation, forType: .tiff)
         pb.setString("https://example.com/a.png", forType: .URL)
         pb.setString("https://example.com/a.png", forType: .string)
-        let items = ClipboardBridge.items(from: pb, store: store)
-        guard case .image = items.first?.kind else { Issue.record("not an image"); return }
-        #expect(items.count == 1)
+        guard case .image = ClipboardBridge.item(from: pb, store: store)?.kind else { Issue.record("not an image"); return }
         pb.releaseGlobally()
     }
 
     @Test func readsLinkWithoutTextAsText() {
         pb.clearContents(); pb.setString("https://example.com/a?b=1", forType: .URL)
-        #expect(ClipboardBridge.items(from: pb, store: store).map(\.kind) == [.text("https://example.com/a?b=1")])
+        #expect(ClipboardBridge.item(from: pb, store: store)?.kind == .text("https://example.com/a?b=1"))
         pb.releaseGlobally()
     }
 
     @Test func unsupportedIsEmpty() {
         let type = NSPasteboard.PasteboardType("com.example.x")
         pb.clearContents(); pb.setData(Data("x".utf8), forType: type)
-        #expect(ClipboardBridge.items(from: pb, store: store).isEmpty)
+        #expect(ClipboardBridge.item(from: pb, store: store) == nil)
         pb.releaseGlobally()
     }
 
     @Test func writeTextRoundTrips() {
-        #expect(ClipboardBridge.write(PileItem(kind: .text("hola")), fileURL: nil, to: pb, store: store))
+        #expect(ClipboardBridge.write(PileItem(kind: .text("hola")), fileURLs: [], to: pb, store: store))
         #expect(pb.string(forType: .string) == "hola")
         pb.releaseGlobally()
     }
 
-    @Test func writeFileRoundTrips() throws {
-        let a = try tmpFile("a.txt")
-        let item = PileItem(kind: .file(bookmark: try FileReference.bookmark(for: a), path: a.path))
-        #expect(ClipboardBridge.write(item, fileURL: a, to: pb, store: store))
+    @Test func writesEveryFileOfAGroup() throws {
+        let files = try [tmpFile("a.txt"), tmpFile("b.txt")]
+        let item = PileItem(kind: .files(files.map { FileRef(bookmark: Data(), path: $0.path) }))
+        #expect(ClipboardBridge.write(item, fileURLs: files, to: pb, store: store))
         let urls = pb.readObjects(forClasses: [NSURL.self]) as? [URL]
-        #expect(urls?.map(\.path).contains(a.path) == true)
+        #expect(urls?.map(\.path) == files.map(\.path))
+        #expect(ClipboardBridge.pasteboardWriters(for: item, fileURLs: files, store: store).count == 2)
+        #expect(!ClipboardBridge.write(item, fileURLs: [], to: pb, store: store))
         pb.releaseGlobally()
     }
 
@@ -122,7 +123,7 @@ import Testing
         let png = Data([0x89, 0x50, 0x4E, 0x47, 1, 2, 3])
         let name = try store.saveImage(png)
         let stored = store.imagesDirectory.appendingPathComponent(name)
-        let writer = ClipboardBridge.pasteboardWriter(for: PileItem(kind: .image(fileName: name)), fileURL: nil, store: store)
+        let writer = ClipboardBridge.pasteboardWriters(for: PileItem(kind: .image(fileName: name)), fileURLs: [], store: store).first
         let url = try #require((writer as? NSURL) as URL?)
         #expect(url != stored)
         #expect(url.lastPathComponent == "Imagen.png")

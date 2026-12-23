@@ -39,8 +39,8 @@ import Testing
         return source
     }
 
-    private func receive(_ sources: [Source]) async -> [PileItem?] {
-        var received: [PileItem?] = []
+    private func receive(_ sources: [Source]) async -> [FileRef?] {
+        var received: [FileRef?] = []
         guard ClipboardBridge.receive(sources, store: store, onReceived: { received.append($0) }) else { return [] }
         let deadline = Date.now.addingTimeInterval(10)
         while received.count < sources.count, .now < deadline { try? await Task.sleep(for: .milliseconds(20)) }
@@ -51,7 +51,7 @@ import Testing
         let items = await receive([source("a.pdf"), source("b.pdf")])
         #expect(Set(items.compactMap { $0?.displayName }) == ["a.pdf", "b.pdf"])
         for item in items {
-            guard case .file(let bookmark, _)? = item?.kind, case .ok(let url) = FileReference.resolve(bookmark) else {
+            guard let bookmark = item?.bookmark, case .ok(let url) = FileReference.resolve(bookmark) else {
                 Issue.record("not a resolvable file"); continue
             }
             #expect(try Data(contentsOf: url) == Data(url.lastPathComponent.utf8))
@@ -86,7 +86,7 @@ import Testing
             return url
         }
         let kept = try received("a.pdf"), orphan = try received("b.pdf")
-        store.save([PileItem(kind: .file(bookmark: try FileReference.bookmark(for: kept), path: kept.path))])
+        store.save([PileItem(kind: .files([FileRef(bookmark: try FileReference.bookmark(for: kept), path: kept.path)]))])
         _ = store.load()
         #expect(FileManager.default.fileExists(atPath: kept.path))
         #expect(!FileManager.default.fileExists(atPath: orphan.path))

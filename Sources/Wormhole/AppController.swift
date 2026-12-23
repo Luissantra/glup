@@ -10,14 +10,13 @@ import WormholeCore
     private(set) var state: WormholeState = .dormant
     /// Index in `NSScreen.screens` where the wormhole is open.
     private(set) var activeScreen: Int?
-    /// Incremented on every rejected drop or paste; the shake animation that observes it comes in Task 12.
+    /// Incremented on every rejected drop or paste; `WormholeView` shakes on it.
     private(set) var rejectPulse = 0
-    /// Index in `pile.items` of the selected tile, 0 on every opening of the pick row; always within the pile.
-    var selection: Int {
-        get { min(storedSelection, max(pile.items.count - 1, 0)) }
-        set { storedSelection = max(0, newValue) }
-    }
-    private var storedSelection = 0
+    /// Open group and selected tile; back to the pile and its first tile on every opening of the pick row.
+    private(set) var row = PickRow()
+    /// What the pick row shows: the pile, or the files of the open group as one item each.
+    var tiles: [PileItem] { row.tiles(in: pile.items) }
+    var selection: Int { row.selection(in: pile.items) }
 
     @ObservationIgnored private var panels: [NotchPanel] = []
     @ObservationIgnored private var screenObserver: (any NSObjectProtocol)?
@@ -28,7 +27,7 @@ import WormholeCore
     @ObservationIgnored private var dragEndPoll: Timer?
     /// When the poll first saw the left button up while in openDrop; nil while it is held.
     @ObservationIgnored private var buttonUpSince: Date?
-    /// Thumbnails by item id, kept across openings so tiles never blink to placeholders; pruned as items leave.
+    /// Thumbnails by file id (item id for images), kept across openings so tiles never blink to placeholders; pruned as items leave.
     var thumbnails: [UUID: NSImage] = [:]
     private static let log = Logger(subsystem: "com.luissantra.Wormhole", category: "AppController")
 
@@ -57,29 +56,57 @@ import WormholeCore
 
     /// Like `accept`, plus promised files, which land in the pile once their source app has written them.
     func acceptDrop(_ pasteboard: NSPasteboard) -> Bool {
-        let promised = ClipboardBridge.receivePromises(from: pasteboard, store: store) { [weak self] item in
-            _ = self?.add(item.map { [$0] } ?? [])
+        let entry = UUID()
+        let promised = ClipboardBridge.receivePromises(from: pasteboard, store: store) { [weak self] file in
+            guard let self else { return }
+            guard let file else { return self.reject("Promised file not received") }
+            self.changePile { self.pile.add(file, toEntry: entry) }
         }
         return promised || accept(pasteboard)
     }
 
     /// Adds the pasteboard's content to the pile; unsupported content pulses the reject animation instead.
     func accept(_ pasteboard: NSPasteboard) -> Bool {
-        add(ClipboardBridge.items(from: pasteboard, store: store))
-    }
-
-    private func add(_ items: [PileItem]) -> Bool {
-        guard !items.isEmpty else {
-            rejectPulse += 1
-            Self.log.info("Rejected content: unsupported or not received")
+        guard let item = ClipboardBridge.item(from: pasteboard, store: store) else {
+            reject("Unsupported pasteboard content")
             return false
         }
-        // Keeps the highlight on the same item when new ones land in front of it while the row is open.
-        let selectedID = pile.items.indices.contains(selection) ? pile.items[selection].id : nil
-        pile.add(items)
-        selection = pile.items.firstIndex { $0.id == selectedID } ?? 0
+        changePile { pile.add(item) }
         return true
     }
+
+    private func reject(_ reason: String) {
+        rejectPulse += 1
+        Self.log.info("Rejected: \(reason, privacy: .public)")
+    }
+
+    /// Removes a tile of the row. `files` limits it to those of its files that were delivered; the rest stay.
+    func remove(_ tile: PileItem, files: Set<UUID>? = nil) {
+        changePile {
+            if tile.files.isEmpty {
+                pile.remove(id: tile.id)
+            } else {
+                pile.removeFiles(files ?? Set(tile.files.map(\.id)))
+            }
+        }
+    }
+
+    /// Every change to what the pile holds goes through here, so the open group and the selection stay valid.
+    private func changePile(_ change: () -> Void) {
+        let old = pile.items
+        change()
+        row.pileChanged(from: old, to: pile.items)
+    }
+
+    /// A click on a tile: selects it, and opens it if it is a group.
+    func click(_ tile: PileItem) {
+        guard let i = tiles.firstIndex(where: { $0.id == tile.id }) else { return }
+        row.select(i, in: pile.items)
+        _ = row.open(tile.id, in: pile.items)
+    }
+
+    /// False if no group was open.
+    @discardableResult func closeGroup() -> Bool { row.closeGroup(in: pile.items) }
 
     /// `screen` names the screen to open on when leaving dormant; by default, the one under the cursor.
     func send(_ event: WormholeEvent, screen: Int? = nil) {
@@ -87,7 +114,7 @@ import WormholeCore
         state = reduce(state, event)
         guard state != old else { return }
         if state == .openPick && old != .openPick {
-            selection = 0
+            row = PickRow()
             hoverWatcher?.disarm()
         }
         let infos = screenInfos()
@@ -150,43 +177,46 @@ import WormholeCore
         }
     }
 
-    /// Keyboard of the open pick row. Returns false for keys it does not handle.
+    /// Keyboard of the open pick row: ← → select, ↓ opens a group, ↑ and Esc leave it. Returns false for keys it does not handle.
     func handlePickKey(_ keyCode: UInt16) -> Bool {
         guard state == .openPick else { return false }
-        let items = pile.items
+        let tiles = tiles, selection = selection
+        let selected = tiles.indices.contains(selection) ? tiles[selection] : nil
         switch Int(keyCode) {
-        case kVK_LeftArrow: selection -= 1
-        case kVK_RightArrow: selection = min(selection + 1, items.count - 1)
+        case kVK_LeftArrow: row.select(selection - 1, in: pile.items)
+        case kVK_RightArrow: row.select(selection + 1, in: pile.items)
+        case kVK_DownArrow:
+            if let selected { _ = row.open(selected.id, in: pile.items) }
+        case kVK_UpArrow: closeGroup()
         case kVK_Return, kVK_ANSI_KeypadEnter:
-            guard selection < items.count else { return true }
-            if copyToGeneralPasteboard(items[selection]) {
-                pile.remove(id: items[selection].id)
+            guard let selected else { return true }
+            if let delivered = copyToGeneralPasteboard(selected) {
+                remove(selected, files: delivered)
                 send(.close)
             } else {
-                rejectPulse += 1
+                reject("Nothing to copy")
             }
         case kVK_Delete:
-            if selection < items.count { pile.remove(id: items[selection].id) }
-        case kVK_Escape: send(.close)
+            if let selected { remove(selected) }
+        case kVK_Escape:
+            if !closeGroup() { send(.close) }
         default: return false
         }
         return true
     }
 
-    /// Files are resolved fresh and written under their security scope; a missing file fails.
-    private func copyToGeneralPasteboard(_ item: PileItem) -> Bool {
-        var fileURL: URL?
-        if case .file(let bookmark, _) = item.kind {
-            switch FileReference.resolve(bookmark) {
-            case .ok(let url), .refreshed(let url, _): fileURL = url
-            case .missing:
-                Self.log.info("Cannot copy a missing file")
-                return false
-            }
+    /// Files are resolved fresh and written under their security scope. Returns the ids of the files written, empty
+    /// for text and images, or nil if nothing could be written.
+    private func copyToGeneralPasteboard(_ item: PileItem) -> Set<UUID>? {
+        var urls: [UUID: URL] = [:]
+        for file in item.files {
+            urls[file.id] = FileReference.resolve(file.bookmark).url
         }
-        let scoped = fileURL?.startAccessingSecurityScopedResource() ?? false
-        defer { if scoped { fileURL?.stopAccessingSecurityScopedResource() } }
-        return ClipboardBridge.write(item, fileURL: fileURL, to: .general, store: store)
+        let scoped = urls.values.filter { $0.startAccessingSecurityScopedResource() }
+        defer { scoped.forEach { $0.stopAccessingSecurityScopedResource() } }
+        let ordered = item.files.compactMap { urls[$0.id] }
+        guard ClipboardBridge.write(item, fileURLs: ordered, to: .general, store: store) else { return nil }
+        return Set(urls.keys)
     }
 
     /// Mouse up and the button poll end only a drag outside the capsule. Over it (openDrop) the drag session ends

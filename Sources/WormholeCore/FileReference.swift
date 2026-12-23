@@ -4,6 +4,14 @@ public enum FileResolution: Equatable {
     case ok(URL)
     case refreshed(URL, Data)
     case missing
+
+    /// Where the file is; nil if missing.
+    public var url: URL? {
+        switch self {
+        case .ok(let url), .refreshed(let url, _): url
+        case .missing: nil
+        }
+    }
 }
 
 public enum FileReference {

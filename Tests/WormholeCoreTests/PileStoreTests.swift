@@ -12,12 +12,30 @@ struct PileStoreTests {
         defer { try? FileManager.default.removeItem(at: dir) }
         let store = PileStore(directory: dir)
         let items = [
-            PileItem(kind: .file(bookmark: Data([1, 2, 3]), path: "/tmp/a.txt")),
+            PileItem(kind: .files([FileRef(bookmark: Data([1, 2, 3]), path: "/tmp/a.txt"), FileRef(bookmark: Data([4]), path: "/tmp/b.txt")])),
             PileItem(kind: .text("hola")),
             PileItem(kind: .image(fileName: "x.png")),
         ]
         store.save(items)
         #expect(store.load() == items)
+    }
+
+    /// Literal pile.json of the version before groups, one file per item.
+    @Test func loadsPileSavedBeforeGroups() throws {
+        let dir = makeDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = PileStore(directory: dir)
+        let ids = (0..<3).map { _ in UUID() }
+        try Data("""
+            [{"id":"\(ids[0])","kind":{"file":{"bookmark":"AQID","path":"/tmp/a.txt"}}},
+             {"id":"\(ids[1])","kind":{"text":{"_0":"hola"}}},
+             {"id":"\(ids[2])","kind":{"image":{"fileName":"x.png"}}}]
+            """.utf8).write(to: dir.appendingPathComponent("pile.json"))
+        let items = store.load()
+        #expect(items.map(\.id) == ids)
+        #expect(items.first?.files.map(\.path) == ["/tmp/a.txt"])
+        #expect(items.first?.files.map(\.bookmark) == [Data([1, 2, 3])])
+        #expect(items.dropFirst().map(\.kind) == [.text("hola"), .image(fileName: "x.png")])
     }
 
     @Test func missingFileLoadsEmpty() {

@@ -35,13 +35,42 @@ public final class PileStore: PileStoring, Sendable {
     public func load() -> [PileItem] {
         guard FileManager.default.fileExists(atPath: pileURL.path) else { return [] }
         do {
-            let items = try JSONDecoder().decode([PileItem].self, from: Data(contentsOf: pileURL))
+            let items = try Self.decode(Data(contentsOf: pileURL))
             pruneOrphans(keeping: items)
             return items
         } catch {
             Self.log.error("Cannot load pile: \(error.localizedDescription, privacy: .public)")
             setAsideDamagedPile()
             return []
+        }
+    }
+
+    private static func decode(_ data: Data) throws -> [PileItem] {
+        do {
+            return try JSONDecoder().decode([PileItem].self, from: data)
+        } catch {
+            guard let legacy = try? JSONDecoder().decode([LegacyItem].self, from: data) else { throw error }
+            return legacy.map(\.item)
+        }
+    }
+
+    /// An item as saved before groups existed: one file each.
+    private struct LegacyItem: Decodable {
+        enum Kind: Decodable {
+            case file(bookmark: Data, path: String)
+            case text(String)
+            case image(fileName: String)
+        }
+
+        let id: UUID
+        let kind: Kind
+
+        var item: PileItem {
+            switch kind {
+            case .file(let bookmark, let path): PileItem(id: id, kind: .files([FileRef(bookmark: bookmark, path: path)]))
+            case .text(let text): PileItem(id: id, kind: .text(text))
+            case .image(let name): PileItem(id: id, kind: .image(fileName: name))
+            }
         }
     }
 
@@ -110,7 +139,7 @@ public final class PileStore: PileStoring, Sendable {
         let files = (try? FileManager.default.contentsOfDirectory(atPath: imagesDirectory.path)) ?? []
         for file in files where !keep.contains(file) { deleteImage(named: file) }
 
-        let paths = items.compactMap { if case .file(_, let path) = $0.kind { path } else { nil } }
+        let paths = items.flatMap(\.files).map(\.path)
         let folders = (try? FileManager.default.contentsOfDirectory(at: receivedDirectory, includingPropertiesForKeys: nil)) ?? []
         for folder in folders where !paths.contains(where: { $0.contains("/\(folder.lastPathComponent)/") }) {
             do {

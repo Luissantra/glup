@@ -16,13 +16,20 @@ public protocol PileStoring: AnyObject {
         self.store = store
     }
 
-    public func add(_ newItems: [PileItem]) {
-        var merged = newItems
-        let newPaths = Set(newItems.compactMap(Self.path))
-        // Existing items that are replaced by a same-path file are dropped (no image there, nothing to delete).
-        merged += items.filter { Self.path($0).map { !newPaths.contains($0) } ?? true }
+    /// Puts `item` first and evicts the oldest beyond capacity. A file is in the pile only once: one that enters
+    /// again leaves the item it was in.
+    public func add(_ item: PileItem) {
+        let newPaths = Set(item.files.map(\.path))
+        let merged = [item] + Self.filterFiles(of: items) { !newPaths.contains($0.path) }
         for evicted in merged.dropFirst(Self.capacity) { deleteImageIfNeeded(evicted) }
         items = Array(merged.prefix(Self.capacity))
+        store.save(items)
+    }
+
+    /// Adds a file that arrives on its own to the item of the entry it belongs to, or starts that item.
+    public func add(_ file: FileRef, toEntry id: UUID) {
+        guard let i = items.firstIndex(where: { $0.id == id }) else { return add(PileItem(id: id, kind: .files([file]))) }
+        items[i].kind = .files(items[i].files + [file])
         store.save(items)
     }
 
@@ -33,15 +40,32 @@ public protocol PileStoring: AnyObject {
         store.save(items)
     }
 
-    public func updateBookmark(id: UUID, to bookmark: Data) {
-        guard let i = items.firstIndex(where: { $0.id == id }),
-              case .file(_, let path) = items[i].kind else { return }
-        items[i].kind = .file(bookmark: bookmark, path: path)
+    /// Removes files by their own id, from whichever items hold them.
+    public func removeFiles(_ ids: Set<UUID>) {
+        items = Self.filterFiles(of: items) { !ids.contains($0.id) }
         store.save(items)
     }
 
-    private static func path(_ item: PileItem) -> String? {
-        if case .file(_, let path) = item.kind { path } else { nil }
+    /// `fresh` is keyed by file id.
+    public func updateBookmarks(_ fresh: [UUID: Data]) {
+        guard !fresh.isEmpty else { return }
+        for i in items.indices where !items[i].files.isEmpty {
+            items[i].kind = .files(items[i].files.map { file in
+                var file = file
+                file.bookmark = fresh[file.id] ?? file.bookmark
+                return file
+            })
+        }
+        store.save(items)
+    }
+
+    /// Keeps only matching files; an item left without files disappears. Text and images are untouched.
+    private static func filterFiles(of items: [PileItem], _ keep: (FileRef) -> Bool) -> [PileItem] {
+        items.compactMap { item in
+            guard case .files(let files) = item.kind else { return item }
+            let kept = files.filter(keep)
+            return kept.isEmpty ? nil : PileItem(id: item.id, kind: .files(kept))
+        }
     }
 
     private func deleteImageIfNeeded(_ item: PileItem) {
