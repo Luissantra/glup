@@ -29,7 +29,7 @@ With Wormhole you drop it on the notch, switch apps with your hands free and pic
 ## What it does
 
 - **Keeps what you drop.** Drag something toward the notch: it stretches toward it and swallows it.
-- **Comes to you when the notch is far.** Shake what you are dragging and a hole opens next to the pointer: drop it there and it shows up in the notch.
+- **Comes to you when the notch is far.** Shake what you are dragging and a white drop opens next to the pointer: let go over it and what you were carrying shows up in the notch.
 - **Gives it back wherever you want.** Rest the pointer on the notch, it opens, and you drag each thing to its destination.
 - **Keeps groups together.** Several files dropped at once go in and out as one.
 - **Works with the keyboard.** `⌥ Space` opens it, `⌘V` pastes into it and `Return` copies the selection.
@@ -56,7 +56,7 @@ Wormhole does not show up in the Dock: it lives in the notch and the menu bar.
 | To | Do this |
 |---|---|
 | Save | Drag toward the notch and drop |
-| Save from far away | Shake while dragging and drop into the hole that opens; shake again to close it |
+| Save from far away | Shake while dragging and let go over the drop that opens; shake again to close it |
 | Open | Rest the pointer on the notch, or press `⌥ Space` |
 | Take out | Drag the thumbnail away |
 | Move | `←` `→` |
@@ -70,7 +70,7 @@ In Settings you can change:
 
 - **General:** whether it opens at login, the menu bar icon and which displays it appears on.
 - **Opening:** the shortcut, whether it opens on hover and after how long, and whether the notch leans toward the pointer.
-- **Pile:** the item limit, whether what you take out stays, emptying it, and the hole that opens when you shake.
+- **Pile:** the item limit, whether what you take out stays, emptying it, and what opens when you shake: a white or black drop, a mesh, a black hole or nothing.
 - **Appearance:** the color and intensity of the glow, and the counter.
 - **Size and distances:** how big the notch is, at rest and open, and from how far it reacts to what you drag and to the pointer.
 

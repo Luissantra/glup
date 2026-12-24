@@ -1617,7 +1617,7 @@ addEventListener('scroll', wake, { passive: true }); addEventListener('resize', 
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && scrollY < trip.offsetHeight) { aim = (e.clientX / innerWidth - .5) * -.22; wake() } })
 
 for (const item of ITEMS) if (item.bytes) add(item, ...(narrow ? item.nearSmall : item.near))
-add({ ...DMG, bytes: 1734875, href: get.href }, narrow ? -4.4 : -3.1, .1)
+add({ ...DMG, bytes: 1741207, href: get.href }, narrow ? -4.4 : -3.1, .1)
 const of = item => things.find(t => t.item === item)
 const isFar = t => (t.trip ? t.trip.to : Math.sign(t.l)) < 0
 return {
