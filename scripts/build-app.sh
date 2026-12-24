@@ -30,4 +30,6 @@ for b in "$BIN"/*.bundle; do
     [ -e "$b" ] && cp -R "$b" "$APP/Contents/Resources/"
 done
 
+# Copies keep the permissions of the sources, and every user of the Mac has to be able to read the app.
+chmod -R a+rX "$APP"
 codesign --force --sign - --entitlements Resources/Glup.entitlements --options runtime "$APP"
