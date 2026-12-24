@@ -125,7 +125,7 @@ public final class PileStore: PileStoring, Sendable {
         }
     }
 
-    /// A new folder for the files of one drop, so equal names never collide.
+    /// A new folder for the files of one drop, or for the copy of an image that leaves, so equal names never collide.
     /// ponytail: cleared at the next launch, not when an item leaves the pile, because the app it was dropped on may
     /// still be reading it; clear on discard too if disk use matters.
     func makeReceivedFolder() throws -> URL {

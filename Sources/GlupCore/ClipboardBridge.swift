@@ -139,10 +139,9 @@ import os
         case .files: return fileURLs.map { $0 as NSURL }
         case .image(let name):
             guard let source = store.imageURL(named: name) else { return [] }
-            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-            let copy = folder.appendingPathComponent(String(localized: "Image") + ".png")
             do {
-                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                // Cleared at the next launch: what it is dropped on may read it later.
+                let copy = try store.makeReceivedFolder().appendingPathComponent(String(localized: "Image") + ".png")
                 try FileManager.default.copyItem(at: source, to: copy)
                 return [copy as NSURL]
             } catch {

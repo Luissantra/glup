@@ -151,6 +151,9 @@ import Testing
         #expect(url != stored)
         #expect(url.lastPathComponent == "Image.png")
         #expect(try Data(contentsOf: url) == png)
-        try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+        // The next launch clears it.
+        store.save([])
+        _ = store.load()
+        #expect(!FileManager.default.fileExists(atPath: url.path))
     }
 }
