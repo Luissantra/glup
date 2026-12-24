@@ -1,4 +1,4 @@
-Wormhole includes KeyboardShortcuts (https://github.com/sindresorhus/KeyboardShortcuts):
+Glup includes KeyboardShortcuts (https://github.com/sindresorhus/KeyboardShortcuts):
 
 MIT License
 
