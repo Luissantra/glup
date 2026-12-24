@@ -30,10 +30,10 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             Tab("General", systemImage: "gearshape") { GeneralSettings().settingsPage() }
-            Tab("Abrir", systemImage: "cursorarrow.rays") { OpeningSettings().settingsPage() }
-            Tab("Pila", systemImage: "square.stack") { PileSettings(controller: appDelegate.controller).settingsPage() }
-            Tab("Aspecto", systemImage: "paintpalette") { LookSettings().settingsPage() }
-            Tab("Tamaño y distancias", systemImage: "ruler") { MetricsSettings(controller: appDelegate.controller).settingsPage(height: 612) }
+            Tab("Opening", systemImage: "cursorarrow.rays") { OpeningSettings().settingsPage() }
+            Tab("Pile", systemImage: "square.stack") { PileSettings(controller: appDelegate.controller).settingsPage() }
+            Tab("Appearance", systemImage: "paintpalette") { LookSettings().settingsPage() }
+            Tab("Size and distances", systemImage: "ruler") { MetricsSettings(controller: appDelegate.controller).settingsPage(height: 612) }
         }
         .frame(width: 520)
         .onAppear { NSApp.activate() }  // an agent app's window opens behind the front app otherwise
@@ -68,19 +68,19 @@ private struct GeneralSettings: View {
     var body: some View {
         Form {
             VStack(alignment: .leading, spacing: 2) {
-                Toggle("Abrir al iniciar sesión", isOn: $launchAtLogin)
-                if let note = launchError ?? (needsApproval ? "Requiere aprobación en Ajustes del Sistema" : nil) {
+                Toggle("Open at login", isOn: $launchAtLogin)
+                if let note = launchError ?? (needsApproval ? String(localized: "Needs approval in System Settings") : nil) {
                     Text(note).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
             Section {
-                Toggle("Mostrar en la barra de menús", isOn: $showMenuBarIcon)
-                Picker("Mostrar en", selection: $notchScreenOnly) {
-                    Text("Todas las pantallas").tag(false)
-                    Text("Solo la del notch").tag(true)
+                Toggle("Show in menu bar", isOn: $showMenuBarIcon)
+                Picker("Show on", selection: $notchScreenOnly) {
+                    Text("All displays").tag(false)
+                    Text("Only the one with the notch").tag(true)
                 }
             } footer: {
-                SettingsNote("Para volver a Ajustes sin el icono, abre Wormhole otra vez desde Aplicaciones.")
+                SettingsNote("To get back to Settings without the icon, open Wormhole again from Applications.")
             }
         }
         .onAppear {
@@ -122,15 +122,15 @@ private struct OpeningSettings: View {
 
     var body: some View {
         Form {
-            KeyboardShortcuts.Recorder("Atajo", name: .toggleWormhole)
+            KeyboardShortcuts.Recorder("Shortcut", name: .toggleWormhole)
             Section {
-                Toggle("Abrir al pasar el ratón", isOn: $hoverOpens)
-                SliderRow(title: "Espera", value: $hoverDelay, range: 0...1, step: 0.05) {
+                Toggle("Open on hover", isOn: $hoverOpens)
+                SliderRow(title: String(localized: "Delay"), value: $hoverDelay, range: 0...1, step: 0.05) {
                     $0.formatted(.number.precision(.fractionLength(2))) + " s"
                 }
                 .disabled(!hoverOpens)
             }
-            Toggle("Acercarse al ratón", isOn: $leansTowardCursor)
+            Toggle("Lean toward the pointer", isOn: $leansTowardCursor)
         }
     }
 }
@@ -150,66 +150,66 @@ private struct PileSettings: View {
     @State private var isEmptying = false
 
     private var count: Int { controller?.pile.items.count ?? 0 }
-    private static let lossNote = "Los archivos de tu Mac no se tocan, pero los textos, las imágenes y los adjuntos que solo están en Wormhole se pierden."
+    private static let lossNote = String(localized: "Files on your Mac are left alone, but text, images and attachments that only exist in Wormhole are lost.")
 
     var body: some View {
         Form {
             Section {
-                Picker("Límite", selection: Binding { capacity } set: { new in
+                Picker("Limit", selection: Binding { capacity } set: { new in
                     if new < count { lowerCapacity = new } else { controller?.setCapacity(new) }
                 }) {
-                    ForEach(Pref.capacities, id: \.self) { Text("\($0) elementos").tag($0) }
+                    ForEach(Pref.capacities, id: \.self) { Text("\($0) items").tag($0) }
                 }
-                .alert("¿Bajar el límite a \(lowerCapacity ?? capacity) elementos?",
+                .alert("Lower the limit to \(lowerCapacity ?? capacity) items?",
                        isPresented: Binding { lowerCapacity != nil } set: { if !$0 { lowerCapacity = nil } },
                        presenting: lowerCapacity) { new in
-                    Button("Bajar el límite", role: .destructive) { controller?.setCapacity(new) }
-                    Button("Cancelar", role: .cancel) {}
+                    Button("Lower Limit", role: .destructive) { controller?.setCapacity(new) }
+                    Button("Cancel", role: .cancel) {}
                 } message: { new in
-                    Text((count - new == 1 ? "Se quitará el elemento más antiguo. " : "Se quitarán los \(count - new) elementos más antiguos. ") + Self.lossNote)
+                    Text((count - new == 1 ? String(localized: "The oldest item will be removed.") : String(localized: "The \(count - new) oldest items will be removed.")) + " " + Self.lossNote)
                 }
-                Picker("Al sacar algo", selection: $keepsTaken) {
-                    Text("Quitarlo de la pila").tag(false)
-                    Text("Conservarlo").tag(true)
+                Picker("When you take something out", selection: $keepsTaken) {
+                    Text("Remove it from the pile").tag(false)
+                    Text("Keep it").tag(true)
                 }
-                LabeledContent(count == 1 ? "1 elemento guardado" : "\(count) elementos guardados") {
-                    Button("Vaciar la pila…", role: .destructive) { isEmptying = true }
+                LabeledContent(count == 1 ? String(localized: "1 item saved") : String(localized: "\(count) items saved")) {
+                    Button("Empty Pile…", role: .destructive) { isEmptying = true }
                         .disabled(count == 0)
-                        .alert("¿Vaciar la pila?", isPresented: $isEmptying) {
-                            Button("Vaciar", role: .destructive) { controller?.empty() }
-                            Button("Cancelar", role: .cancel) {}
+                        .alert("Empty the pile?", isPresented: $isEmptying) {
+                            Button("Empty", role: .destructive) { controller?.empty() }
+                            Button("Cancel", role: .cancel) {}
                         } message: {
                             Text(Self.lossNote)
                         }
                 }
             }
             Section {
-                Toggle("Agitar al arrastrar para guardar", isOn: $shakeToDrop)
+                Toggle("Shake while dragging to save", isOn: $shakeToDrop)
                 if shakeToDrop {
-                    Picker("Sensibilidad", selection: $shakeSensitivity) {
-                        Text("Baja").tag(ShakeDetector.Sensitivity.low.rawValue)
+                    Picker("Sensitivity", selection: $shakeSensitivity) {
+                        Text("Low").tag(ShakeDetector.Sensitivity.low.rawValue)
                         Text("Normal").tag(ShakeDetector.Sensitivity.normal.rawValue)
-                        Text("Alta").tag(ShakeDetector.Sensitivity.high.rawValue)
+                        Text("High").tag(ShakeDetector.Sensitivity.high.rawValue)
                     }
-                    Picker("Agujero al agitar", selection: $holeMotion) {
-                        Text("Completo").tag(HoleMotion.full)
-                        Text("Discreto").tag(HoleMotion.subtle)
-                        Text("Sin agujero").tag(HoleMotion.none)
+                    Picker("Hole on shake", selection: $holeMotion) {
+                        Text("Full").tag(HoleMotion.full)
+                        Text("Subtle").tag(HoleMotion.subtle)
+                        Text("No hole").tag(HoleMotion.none)
                     }
                     if holeMotion != .none {
-                        Picker("Aspecto del agujero", selection: $holeLook) {
-                            Text("Gota").tag(HoleLook.drop)
-                            Text("Malla").tag(HoleLook.mesh)
-                            Text("Agujero negro").tag(HoleLook.blackHole)
+                        Picker("Hole look", selection: $holeLook) {
+                            Text("Drop").tag(HoleLook.drop)
+                            Text("Mesh").tag(HoleLook.mesh)
+                            Text("Black hole").tag(HoleLook.blackHole)
                         }
                         if holeLook == .drop {
-                            Picker("Color de la gota", selection: $blackDrop) {
-                                Text("Blanco").tag(false)
-                                Text("Negro").tag(true)
+                            Picker("Drop color", selection: $blackDrop) {
+                                Text("White").tag(false)
+                                Text("Black").tag(true)
                             }
                         }
                     }
-                    if holeMotion == .full { Toggle("Animar cómo se traga lo que sueltas", isOn: $holeSwallows) }
+                    if holeMotion == .full { Toggle("Animate swallowing what you drop", isOn: $holeSwallows) }
                 }
             }
         }
@@ -224,15 +224,15 @@ private struct LookSettings: View {
     var body: some View {
         Form {
             Section {
-                LabeledContent("Color del halo") {
-                    if glowColor != .violet { Button("Restablecer") { glowColor = .violet } }
-                    ColorPicker("Color del halo", selection: $glowColor.color, supportsOpacity: false).labelsHidden()
+                LabeledContent("Glow color") {
+                    if glowColor != .violet { Button("Reset") { glowColor = .violet } }
+                    ColorPicker("Glow color", selection: $glowColor.color, supportsOpacity: false).labelsHidden()
                 }
-                SliderRow(title: "Intensidad del halo", value: $glowIntensity, range: 0...1, step: 0.05) {
+                SliderRow(title: String(localized: "Glow intensity"), value: $glowIntensity, range: 0...1, step: 0.05) {
                     $0.formatted(.percent.precision(.fractionLength(0)))
                 }
             }
-            Toggle("Mostrar el contador junto al notch", isOn: $showsCounter)
+            Toggle("Show the counter next to the notch", isOn: $showsCounter)
         }
     }
 }
@@ -247,21 +247,21 @@ private struct MetricsSettings: View {
             Section {
                 ForEach(Metrics.rest) { MetricRow(field: $0) }
             } header: {
-                Text("Notch en reposo")
+                Text("Notch at rest")
             } footer: {
-                SettingsNote("El notch puede crecer, pero no encoger. No se aplica con Dynamic Island, y sin notch solo agranda la zona que reacciona al ratón.")
+                SettingsNote("The notch can grow, but not shrink. Not applied with Dynamic Island, and without a notch it only widens the area that reacts to the pointer.")
             }
-            Section("Notch abierto") {
+            Section("Open notch") {
                 ForEach(Metrics.open) { MetricRow(field: $0) { controller?.previewOpen() } }
             }
-            Section("Distancias") {
+            Section("Distances") {
                 ForEach(Metrics.distances) { field in
                     MetricRow(field: field)
                         .disabled(field.path == \.hoverMargin && !hoverOpens || field.path == \.leanReach && !leansTowardCursor)
                 }
             }
-            LabeledContent("Tamaño y distancias de fábrica") {
-                Button("Restablecer") {
+            LabeledContent("Default size and distances") {
+                Button("Reset") {
                     Metrics.fields.forEach { UserDefaults.standard.removeObject(forKey: $0.key) }
                 }
                 .disabled(controller?.metrics == Metrics())
@@ -319,8 +319,8 @@ private struct SliderRow: View {
 }
 
 private struct SettingsNote: View {
-    let text: String
-    init(_ text: String) { self.text = text }
+    let text: LocalizedStringKey
+    init(_ text: LocalizedStringKey) { self.text = text }
 
     var body: some View {
         Text(text).font(.caption).foregroundStyle(.secondary)

@@ -149,7 +149,7 @@ import Testing
         let writer = ClipboardBridge.pasteboardWriters(for: PileItem(kind: .image(fileName: name)), fileURLs: [], store: store).first
         let url = try #require((writer as? NSURL) as URL?)
         #expect(url != stored)
-        #expect(url.lastPathComponent == "Imagen.png")
+        #expect(url.lastPathComponent == "Image.png")
         #expect(try Data(contentsOf: url) == png)
         try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
     }

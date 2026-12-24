@@ -13,3 +13,4 @@ jobs:
       - uses: actions/checkout@v7
       - run: scripts/build-app.sh
       - run: swift test
+      - run: scripts/check-strings.sh

@@ -64,7 +64,7 @@ struct ItemTile: View {
             Text(name)
                 .font(.system(size: Self.nameSize * scale))
                 .lineLimit(1)
-                .minimumScaleFactor(isMissing ? 0.8 : 1)  // "No encontrado" fits whole; names truncate
+                .minimumScaleFactor(isMissing ? 0.8 : 1)  // "No encontrado", the longest, fits whole; names truncate
                 .truncationMode(.middle)
                 .frame(width: side + 8 * scale)
         }
@@ -88,11 +88,11 @@ struct ItemTile: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spokenName)
-        .accessibilityValue(isMissing ? "No encontrado" : missing > 0 ? "\(missing) sin encontrar" : "")
+        .accessibilityValue(isMissing ? String(localized: "Not found") : missing > 0 ? String(localized: "\(missing) missing") : "")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityActions {
-            if item.isGroup { Button("Abrir grupo") { controller.click(item) } }
-            Button("Descartar", action: discard)
+            if item.isGroup { Button("Open group") { controller.click(item) } }
+            Button("Discard", action: discard)
         }
     }
 
@@ -101,15 +101,15 @@ struct ItemTile: View {
     private var isMissing: Bool { missing > 0 && files.isEmpty }
 
     private var name: String {
-        if isMissing { return "No encontrado" }
-        if case .text = item.kind { return "Texto" }  // the tile already shows how it starts
-        return missing > 0 ? "\(files.count) de \(item.files.count)" : item.displayName
+        if isMissing { return String(localized: "Not found") }
+        if case .text = item.kind { return String(localized: "Text") }  // the tile already shows how it starts
+        return missing > 0 ? String(localized: "\(files.count) of \(item.files.count)") : item.displayName
     }
 
     private var spokenName: String {
         guard item.isGroup else { return item.displayName }
         let names = item.files.prefix(3).map(\.displayName).joined(separator: ", ")
-        return "Grupo de \(item.files.count) archivos: \(names)"
+        return String(localized: "Group of \(item.files.count) files: \(names)")
     }
 
     /// What the thumbnail shows: the first file found or the stored PNG; nil for text and missing files.

@@ -1,98 +1,99 @@
 <p align="center">
   <a href="https://luissantra.github.io/wormhole/">
-    <img src="docs/images/social.png" alt="Wormhole. Tu Mac tiene un agujero: está en el notch, suelta ahí archivos, imágenes o texto y recógelos donde te hagan falta">
+    <img src="docs/images/social.png" alt="Wormhole. Your Mac has a hole: it is in the notch, drop files, images or text there and pick them up wherever you need them">
   </a>
 </p>
 
 <h1 align="center">Wormhole</h1>
 
 <p align="center">
-  <a href="https://github.com/Luissantra/wormhole/releases/latest"><img src="https://img.shields.io/github/v/release/Luissantra/wormhole?label=versi%C3%B3n&color=5438db" alt="Última versión"></a>
-  <img src="https://img.shields.io/badge/macOS-15%20o%20posterior-17151f?logo=apple" alt="macOS 15 o posterior">
+  <a href="https://github.com/Luissantra/wormhole/releases/latest"><img src="https://img.shields.io/github/v/release/Luissantra/wormhole?label=version&color=5438db" alt="Latest version"></a>
+  <img src="https://img.shields.io/badge/macOS-15%20or%20later-17151f?logo=apple" alt="macOS 15 or later">
   <img src="https://img.shields.io/badge/Swift-6-f05138?logo=swift&logoColor=white" alt="Swift 6">
-  <a href="https://github.com/Luissantra/wormhole/actions/workflows/tests.yml"><img src="https://github.com/Luissantra/wormhole/actions/workflows/tests.yml/badge.svg?branch=main" alt="Estado de los tests"></a>
+  <a href="https://github.com/Luissantra/wormhole/actions/workflows/tests.yml"><img src="https://github.com/Luissantra/wormhole/actions/workflows/tests.yml/badge.svg?branch=main" alt="Test status"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Luissantra/wormhole/releases/latest/download/Wormhole.dmg"><strong>Descargar para macOS</strong></a>
+  <a href="https://github.com/Luissantra/wormhole/releases/latest/download/Wormhole.dmg"><strong>Download for macOS</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://luissantra.github.io/wormhole/"><strong>Probarlo en la web</strong></a>
+  <a href="https://luissantra.github.io/wormhole/"><strong>Try it on the web</strong></a>
 </p>
 
-Arrastrar un archivo hasta una app a pantalla completa obliga a cruzar el Mac sin soltar el botón.
-Con Wormhole lo sueltas en el notch, cambias de app con las manos libres y lo recoges allí.
+Dragging a file to a full screen app means crossing your Mac without letting go of the button.
+With Wormhole you drop it on the notch, switch apps with your hands free and pick it up there.
 
 <p align="center">
-  <img src="docs/images/demo.gif" width="720" alt="Dos imágenes entran en el notch, que se estira hacia ellas y las traga; después se abre y una vuelve a salir">
+  <img src="docs/images/demo.gif" width="720" alt="Two images go into the notch, which stretches toward them and swallows them; then it opens and one comes back out">
 </p>
 
-## Qué hace
+## What it does
 
-- **Guarda lo que sueltas.** Arrastra algo hacia el notch: se estira hacia ello y se lo traga.
-- **Llega aunque el notch te pille lejos.** Agita lo que arrastras y se abre un agujero junto al cursor: suéltalo ahí y sale en el notch.
-- **Lo devuelve donde quieras.** Deja el cursor sobre el notch, se abre, y arrastras cada cosa a su destino.
-- **Mantiene juntos los grupos.** Varios archivos soltados a la vez entran y salen como uno.
-- **Funciona con el teclado.** `⌥ Espacio` lo abre, `⌘V` pega dentro y `Return` copia lo seleccionado.
-- **Conserva los últimos 5 elementos**, o hasta 20 si lo prefieres, también al reiniciar.
-- **Se adapta a tu pantalla.** En los MacBook Pro con Dynamic Island la gota sale de la isla; en monitores sin notch, sale del borde superior de la pantalla.
+- **Keeps what you drop.** Drag something toward the notch: it stretches toward it and swallows it.
+- **Comes to you when the notch is far.** Shake what you are dragging and a hole opens next to the pointer: drop it there and it shows up in the notch.
+- **Gives it back wherever you want.** Rest the pointer on the notch, it opens, and you drag each thing to its destination.
+- **Keeps groups together.** Several files dropped at once go in and out as one.
+- **Works with the keyboard.** `⌥ Space` opens it, `⌘V` pastes into it and `Return` copies the selection.
+- **Keeps the last 5 items**, or up to 20 if you like, across restarts too.
+- **Fits your screen.** On MacBook Pros with Dynamic Island the drop comes out of the island; on displays without a notch, out of the top edge of the screen.
+- **Speaks English and Spanish**, following your Mac's language.
 
-## Instalar
+## Install
 
-Necesitas macOS 15 o posterior y un Mac con Apple Silicon.
+You need macOS 15 or later and a Mac with Apple Silicon.
 
-1. Descarga [`Wormhole.dmg`](https://github.com/Luissantra/wormhole/releases/latest/download/Wormhole.dmg), ábrelo y arrastra Wormhole a Aplicaciones.
-2. Abre Wormhole y cierra el aviso, sin mover la app a la papelera.
-3. Ve a Ajustes del Sistema > Privacidad y seguridad, baja hasta el aviso sobre Wormhole y pulsa **Abrir igualmente**.
+1. Download [`Wormhole.dmg`](https://github.com/Luissantra/wormhole/releases/latest/download/Wormhole.dmg), open it and drag Wormhole to Applications.
+2. Open Wormhole and close the warning, without moving the app to the Trash.
+3. Go to System Settings > Privacy & Security, scroll down to the message about Wormhole and click **Open Anyway**.
 
 > [!NOTE]
-> El aviso sale porque la app no está notarizada por Apple.
-> Solo hay que hacerlo la primera vez.
+> The warning appears because the app is not notarized by Apple.
+> You only need to do this the first time.
 
-Wormhole no aparece en el Dock: vive en el notch y en la barra de menús.
+Wormhole does not show up in the Dock: it lives in the notch and the menu bar.
 
-## Usar
+## Use
 
-| Para | Haz esto |
+| To | Do this |
 |---|---|
-| Guardar | Arrastra hacia el notch y suelta |
-| Guardar desde lejos | Agita mientras arrastras y suelta en el agujero que se abre; agita otra vez para cerrarlo |
-| Abrir | Deja el cursor sobre el notch, o pulsa `⌥ Espacio` |
-| Sacar | Arrastra la miniatura fuera |
-| Moverte | `←` `→` |
-| Abrir un grupo | Clic, o `↓`; `↑` o `Esc` para volver |
-| Copiar y cerrar | `Return` |
-| Guardar el portapapeles | `⌘V` con la pila abierta |
-| Descartar | `⌫` |
-| Ajustes | Icono de la barra de menús, clic derecho en el notch abierto, o abrir Wormhole otra vez |
+| Save | Drag toward the notch and drop |
+| Save from far away | Shake while dragging and drop into the hole that opens; shake again to close it |
+| Open | Rest the pointer on the notch, or press `⌥ Space` |
+| Take out | Drag the thumbnail away |
+| Move | `←` `→` |
+| Open a group | Click, or `↓`; `↑` or `Esc` to go back |
+| Copy and close | `Return` |
+| Save the clipboard | `⌘V` with the pile open |
+| Discard | `⌫` |
+| Settings | Menu bar icon, right-click on the open notch, or open Wormhole again |
 
-En Ajustes puedes cambiar:
+In Settings you can change:
 
-- **General:** si se abre al iniciar sesión, el icono de la barra de menús y en qué pantallas aparece.
-- **Abrir:** el atajo, si se abre al pasar el ratón y tras cuánta espera, y si el notch se acerca al ratón.
-- **Pila:** el límite de elementos, si lo que sacas se queda, vaciarla, y el agujero que se abre al agitar.
-- **Aspecto:** el color y la intensidad del halo, y el contador.
-- **Tamaño y distancias:** cuánto ocupa el notch, en reposo y abierto, y desde dónde reacciona a lo que arrastras y al ratón.
+- **General:** whether it opens at login, the menu bar icon and which displays it appears on.
+- **Opening:** the shortcut, whether it opens on hover and after how long, and whether the notch leans toward the pointer.
+- **Pile:** the item limit, whether what you take out stays, emptying it, and the hole that opens when you shake.
+- **Appearance:** the color and intensity of the glow, and the counter.
+- **Size and distances:** how big the notch is, at rest and open, and from how far it reacts to what you drag and to the pointer.
 
-## Privacidad
+## Privacy
 
-- **Sin conexión.** La app está aislada y no pide permiso de red, así que macOS bloquearía cualquier intento de conectarse.
-- **Sin copias de tus archivos.** Wormhole solo recuerda dónde están.
-  Las imágenes y el texto pegados, y los adjuntos que llegan de apps como Mail o Fotos, no tienen un original en el disco: se guardan en la carpeta de la app.
+- **Offline.** The app is sandboxed and does not ask for network access, so macOS would block any attempt to connect.
+- **No copies of your files.** Wormhole only remembers where they are.
+  Pasted images and text, and attachments coming from apps such as Mail or Photos, have no original on disk: they are stored in the app's folder.
 
-Puedes ver sus permisos con la app instalada:
+You can check its permissions with the app installed:
 
 ```sh
 codesign -d --entitlements - /Applications/Wormhole.app
 ```
 
-## Desinstalar
+## Uninstall
 
-Sal de Wormhole y borra la app de Aplicaciones.
-Para borrar también lo guardado, elimina `~/Library/Containers/com.luissantra.Wormhole`.
+Quit Wormhole and delete the app from Applications.
+To delete what it saved too, remove `~/Library/Containers/com.luissantra.Wormhole`.
 
-## Desarrollo
+## Development
 
-Necesitas Xcode 26 o posterior en `/Applications/Xcode.app`; las Command Line Tools solas no bastan.
+You need Xcode 26 or later in `/Applications/Xcode.app`; the Command Line Tools alone are not enough.
 
 ```sh
 scripts/build-app.sh            # build/Wormhole.app
@@ -100,22 +101,23 @@ scripts/make-dmg.sh             # build/Wormhole.dmg
 
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 swift test
+scripts/check-strings.sh        # every localized string has its Spanish translation
 ```
 
-| Carpeta | Contenido |
+| Folder | Contents |
 |---|---|
-| `Sources/WormholeCore` | La lógica, con tests: la forma de la gota, la geometría del notch, la pila y el gesto de agitar |
-| `Sources/Wormhole` | La app: ventanas y arrastre con AppKit, interfaz con SwiftUI |
-| `Resources` | Icono, que se edita con Icon Composer, y permisos |
-| `docs` | La [web](https://luissantra.github.io/wormhole/), y el diseño y los planes en [`docs/superpowers`](docs/superpowers) |
+| `Sources/WormholeCore` | The logic, with tests: the shape of the drop, the notch geometry, the pile and the shake gesture |
+| `Sources/Wormhole` | The app: windows and dragging with AppKit, interface with SwiftUI |
+| `Resources` | Icon, edited with Icon Composer, permissions and the Spanish strings |
+| `docs` | The [website](https://luissantra.github.io/wormhole/), and the design and plans in [`docs/superpowers`](docs/superpowers) |
 
-Cierra Wormhole antes de volver a abrirla: `open` no reinicia una app en marcha.
+Quit Wormhole before opening it again: `open` does not restart a running app.
 
-La app se firma ad hoc, así que cada compilación cambia su identidad.
-Al actualizar, macOS puede dejar de encontrar archivos que ya estaban en la pila y olvidar "Abrir al iniciar sesión".
+The app is signed ad hoc, so every build changes its identity.
+After updating, macOS may no longer find files that were already in the pile, and may forget "Open at login".
 
-¿Has encontrado un fallo? [Cuéntalo aquí](https://github.com/Luissantra/wormhole/issues/new/choose).
+Found a bug? [Report it here](https://github.com/Luissantra/wormhole/issues/new/choose).
 
-## Créditos
+## Credits
 
-[KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts), de Sindre Sorhus (licencia MIT).
+[KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts), by Sindre Sorhus (MIT license).

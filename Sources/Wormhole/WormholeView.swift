@@ -227,8 +227,8 @@ struct WormholeView: View {
         .contextMenu {
             // Dormant there is nothing to right-click on: the shape is just the notch.
             if state != .dormant {
-                Button("Ajustes…") { controller.openSettings() }
-                Button("Salir") { NSApp.terminate(nil) }
+                Button("Settings…") { controller.openSettings() }
+                Button("Quit") { NSApp.terminate(nil) }
             }
         }
     }
@@ -425,7 +425,7 @@ struct WormholeView: View {
     }
 
     private var hint: some View {
-        Text("Suelta aquí").font(.caption).foregroundStyle(.white.opacity(0.4))
+        Text("Drop here").font(.caption).foregroundStyle(.white.opacity(0.4))
     }
 
     @ViewBuilder private var tiles: some View {
@@ -475,7 +475,7 @@ struct WormholeView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Volver a la pila")
+            .accessibilityLabel("Back to the pile")
             scrollingTiles(leading: 0)
         }
     }
@@ -521,7 +521,7 @@ struct WormholeView: View {
         .offset(x: (notch.width + Self.wingWidth) / 2, y: islandTop)
         .opacity(isShown ? 1 : 0)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(count == 1 ? "1 elemento en Wormhole" : "\(count) elementos en Wormhole")
+        .accessibilityLabel(count == 1 ? String(localized: "1 item in Wormhole") : String(localized: "\(count) items in Wormhole"))
         .accessibilityHidden(!isShown)
     }
 

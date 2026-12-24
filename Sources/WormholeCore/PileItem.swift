@@ -41,9 +41,9 @@ public struct PileItem: Codable, Identifiable, Equatable, Sendable {
 
     public var displayName: String {
         switch kind {
-        case .files(let files): files.count == 1 ? files[0].displayName : "\(files.count) archivos"
+        case .files(let files): files.count == 1 ? files[0].displayName : String(localized: "\(files.count) files")
         case .text(let text): String(text.prefix(40))
-        case .image: "Imagen"
+        case .image: String(localized: "Image")
         }
     }
 }

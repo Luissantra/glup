@@ -34,19 +34,19 @@ public struct Metrics: Equatable, Sendable {
     }
 
     public static let rest = [
-        Field(key: "restWidth", title: "Ancho extra", path: \.restWidth, range: 0...120, step: 2),
-        Field(key: "restHeight", title: "Alto extra", path: \.restHeight, range: 0...24, step: 1),
+        Field(key: "restWidth", title: String(localized: "Extra width"), path: \.restWidth, range: 0...120, step: 2),
+        Field(key: "restHeight", title: String(localized: "Extra height"), path: \.restHeight, range: 0...24, step: 1),
     ]
     public static let open = [
-        Field(key: "openScale", title: "Tamaño", path: \.scale, range: 0.8...1.5, step: 0.05),
-        Field(key: "visibleTiles", title: "Miniaturas a la vista", path: \.visibleTiles, range: 3...8, step: 1),
+        Field(key: "openScale", title: String(localized: "Size"), path: \.scale, range: 0.8...1.5, step: 0.05),
+        Field(key: "visibleTiles", title: String(localized: "Visible thumbnails"), path: \.visibleTiles, range: 3...8, step: 1),
     ]
     public static let distances = [
-        Field(key: "pullReach", title: "Estirarse hacia lo que arrastras", path: \.pullReach, range: 100...1000, step: 10),
-        Field(key: "catchHeight", title: "Abrirse para recibirlo", path: \.catchHeight, range: 40...200, step: 5),
-        Field(key: "leanReach", title: "Acercarse al ratón", path: \.leanReach, range: 40...400, step: 10),
-        Field(key: "hoverMargin", title: "Margen para abrir con el ratón", path: \.hoverMargin, range: 0...60, step: 2),
-        Field(key: "closeMargin", title: "Margen para cerrar al alejarte", path: \.closeMargin, range: 0...80, step: 2),
+        Field(key: "pullReach", title: String(localized: "Stretch toward what you drag"), path: \.pullReach, range: 100...1000, step: 10),
+        Field(key: "catchHeight", title: String(localized: "Open to receive it"), path: \.catchHeight, range: 40...200, step: 5),
+        Field(key: "leanReach", title: String(localized: "Lean toward the pointer"), path: \.leanReach, range: 40...400, step: 10),
+        Field(key: "hoverMargin", title: String(localized: "Margin to open on hover"), path: \.hoverMargin, range: 0...60, step: 2),
+        Field(key: "closeMargin", title: String(localized: "Margin before closing"), path: \.closeMargin, range: 0...80, step: 2),
     ]
     public static let fields = rest + open + distances
 

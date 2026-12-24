@@ -5,8 +5,8 @@ import os
 @MainActor public enum ClipboardBridge {
     private nonisolated static let log = Logger(subsystem: "com.luissantra.Wormhole", category: "ClipboardBridge")
 
-    /// Prioridad: URLs de archivo (todas) > texto con su representación gráfica (Office) > imagen (cualquier tipo
-    /// NSImage, guardada como PNG) > texto > enlace. nil = no soportado.
+    /// Priority: file URLs (all of them) > text with its graphic rendering (Office) > image (any NSImage type, saved as
+    /// PNG) > text > link. nil = not supported.
     public static func item(from pb: NSPasteboard, store: PileStore) -> PileItem? {
         let urls = (pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
         if !urls.isEmpty {
@@ -116,7 +116,7 @@ import os
         return true
     }
 
-    /// Escribe un elemento al pasteboard: archivos -> URL resueltas, texto -> String, imagen -> NSImage del PNG.
+    /// Writes an item to the pasteboard: files -> resolved URLs, text -> String, image -> NSImage of the PNG.
     public static func write(_ item: PileItem, fileURLs: [URL], to pb: NSPasteboard, store: PileStore) -> Bool {
         switch item.kind {
         case .text(let s):
@@ -133,7 +133,7 @@ import os
         }
     }
 
-    /// Un objeto por NSDraggingItem: NSURL (cada archivo, o el PNG) o NSString. [] = nada que arrastrar.
+    /// One object per NSDraggingItem: NSURL (each file, or the PNG) or NSString. [] = nothing to drag.
     /// The image is a fresh temporary copy: the stored PNG is deleted when a successful drag-out removes the item.
     public static func pasteboardWriters(for item: PileItem, fileURLs: [URL], store: PileStore) -> [any NSPasteboardWriting] {
         switch item.kind {
@@ -142,7 +142,7 @@ import os
         case .image(let name):
             guard let source = store.imageURL(named: name) else { return [] }
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-            let copy = folder.appendingPathComponent("Imagen.png")
+            let copy = folder.appendingPathComponent(String(localized: "Image") + ".png")
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 try FileManager.default.copyItem(at: source, to: copy)

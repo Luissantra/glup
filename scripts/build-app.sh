@@ -25,6 +25,7 @@ xcrun actool "$PWD/Resources/AppIcon.icon" --compile "$PWD/$APP/Contents/Resourc
     --platform macosx --minimum-deployment-target 15.0 --optimization space --output-partial-info-plist /dev/null --errors > build/actool.log
 [ -f "$APP/Contents/Resources/Assets.car" ] || { cat build/actool.log; exit 1; }
 cp Resources/THIRD-PARTY-NOTICES.txt "$APP/Contents/Resources/"
+cp -R Resources/es.lproj "$APP/Contents/Resources/"
 for b in "$BIN"/*.bundle; do
     [ -e "$b" ] && cp -R "$b" "$APP/Contents/Resources/"
 done
