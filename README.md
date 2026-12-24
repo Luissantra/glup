@@ -105,7 +105,7 @@ You need Xcode 26 or later in `/Applications/Xcode.app`; the Command Line Tools 
 
 ```sh
 scripts/build-app.sh            # build/Glup.app
-scripts/make-dmg.sh             # build/Glup.dmg
+scripts/make-dmg.sh             # build/Glup.dmg, needs uv (brew install uv)
 
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 swift test
