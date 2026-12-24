@@ -153,15 +153,27 @@ code, kbd, output, .mono { font-family: Recursive, ui-monospace, monospace; font
 
 
 /* Shake */
-#shake { position: relative; min-height: max(100svh, 640px); padding: 7rem var(--pad) clamp(3rem, 9svh, 6rem); display: flex; flex-direction: column; justify-content: flex-end; background: var(--night); color: var(--white); }
-#shake h2 { font-size: min(7.4vw, 15svh); }
-#shake p { font-size: 1.1875rem; line-height: 1.45; max-width: 50ch; margin-top: 1.5rem; }
+#shake, #shots { position: relative; min-height: max(100svh, 640px); padding: 7rem var(--pad) clamp(3rem, 9svh, 6rem); display: flex; flex-direction: column; justify-content: flex-end; }
+#shake { background: var(--night); color: var(--white); }
+:is(#shake, #shots) h2 { font-size: min(7.4vw, 15svh); }
+:is(#shake, #shots) p { font-size: 1.1875rem; line-height: 1.45; max-width: 50ch; margin-top: 1.5rem; }
 #shake #shook { font-weight: 750; margin-top: 1rem; min-height: 1.45em; }
 #well { position: fixed; z-index: 65; width: 160px; height: 160px; margin: -80px 0 0 -80px; pointer-events: none; }
 #wave { position: fixed; z-index: 65; aspect-ratio: 1; border: 2px solid var(--halo); border-radius: 50%; translate: -50% -50%; opacity: 0; pointer-events: none; }
 #trail { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: none; stroke: var(--lilac); stroke-linecap: round; stroke-linejoin: round; }
 #trail path { stroke-width: 3; }
 #trail path + path { stroke: #fff; stroke-width: 14; }
+
+/* Screenshots */
+#shots { background: var(--lilac); }
+#shots .pair { display: flex; flex-wrap: wrap; column-gap: 5vw; }
+#shots .pair p { flex: 1 1 20rem; }
+#shoot { align-self: start; margin-top: 2.25rem; display: flex; align-items: center; gap: 1.25rem; font-size: 1.1875rem; font-weight: 700; text-align: left; }
+#shoot span { display: flex; gap: .4rem; }
+#shoot kbd { min-width: 4rem; height: 4rem; font-size: 1.5rem; color: var(--white); }
+#shoot:hover kbd { background: #33249a; }
+#shoot:active kbd { box-shadow: none; transform: translateY(3px); }
+#flash { position: fixed; z-index: 90; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 
 /* Inside */
 .inside { background: var(--violet); color: var(--white); padding-top: 32px; }
@@ -278,6 +290,9 @@ footer a { margin-left: auto; }
   .icon { height: 550px; }
   #shake { justify-content: flex-start; }
   #shake h2 { font-size: 10.4vw; }
+  #shots h2 { font-size: 9vw; }
+  #shoot { gap: .9rem; }
+  #shoot kbd { min-width: 3.25rem; height: 3.25rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -341,6 +356,15 @@ footer a { margin-left: auto; }
       <p id="shook" role="status" data-i18n="shook">Try it with the photos.</p>
     </section>
 
+    <section id="shots" data-tone="day">
+      <h2 class="soft" data-i18n="shotTitle">Take a screenshot.<br>It is already in.</h2>
+      <div class="pair">
+        <p data-i18n="shotText">It goes to the notch by itself. This is off until you go to Settings &gt; Pile and turn on <b>Add new screenshots automatically</b>. The app asks once for the folder where macOS saves them, and can only read it.</p>
+        <p data-i18n="shotGroup">They all share one slot. Those less than two minutes apart stay together. After that, the new one takes the place of the others in the notch, and the files are not touched.</p>
+      </div>
+      <button id="shoot"><span aria-hidden="true"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>3</kbd></span><b data-i18n="shoot">Take one here</b></button>
+    </section>
+
     <section class="inside" id="inside" data-tone="violet">
       <svg id="lab" viewBox="0 0 600 216" preserveAspectRatio="xMidYMin slice" role="img" data-i18n-label="lab" aria-label="The shape of the notch, enlarged, with the points that draw it. It stretches toward the pointer.">
         <path class="halo"/><path class="fill"/><path class="rim"/><path class="arms"/><path class="ends"/><path class="dots"/>
@@ -374,6 +398,7 @@ footer a { margin-left: auto; }
           <div><dt data-i18n="kCopy">Copy and close</dt><dd><kbd data-k="Enter">Return</kbd></dd></div>
           <div><dt data-i18n="kPaste">Save the clipboard</dt><dd><kbd data-k="Meta">⌘</kbd><kbd data-k="KeyV">V</kbd></dd></div>
           <div><dt data-i18n="kDiscard">Discard</dt><dd><kbd data-k="Backspace">⌫</kbd></dd></div>
+          <div><dt data-i18n="kUndo">Undo</dt><dd><kbd data-k="Meta">⌘</kbd><kbd data-k="z">Z</kbd></dd></div>
         </dl>
       </div>
       <div class="cols">
@@ -455,6 +480,7 @@ footer a { margin-left: auto; }
   <button class="plain" id="back" data-i18n="back">Take the page out</button>
 </div>
 <div id="say" role="status"></div>
+<div id="flash"></div>
 
 <script type="module">
 const $ = s => document.querySelector(s), root = document.documentElement
@@ -484,6 +510,10 @@ const ES = {
   farTitle: "¿Te pilla lejos?<br>Agítalo.",
   farText: "Agita lo que lleves en la mano y se abre un agujero a su lado. Suéltalo dentro y aparece en el notch. Si lo agitas otra vez, se cierra.",
   shook: "Pruébalo con las fotos.",
+  shotTitle: "Haz una captura.<br>Ya está dentro.",
+  shotText: "Va sola al notch. Viene desactivado: ve a Ajustes &gt; Pila y activa <b>Guardar solas las capturas nuevas</b>. La app te pide una vez la carpeta donde macOS las guarda, y solo puede leerla.",
+  shotGroup: "Todas ocupan un único hueco. Las que haces con menos de dos minutos entre una y otra se agrupan. Pasado ese tiempo, la nueva sustituye a las anteriores en el notch, y los archivos no se tocan.",
+  shoot: "Haz una aquí",
   lab: "La forma del notch ampliada, con los puntos que la dibujan. Se estira hacia el cursor.",
   curveTitle: "Todo es una sola curva",
   curve1: "En reposo coincide con el notch píxel a píxel. Si le acercas algo, le sale una gota por el punto más cercano. Al abrirse, se ensancha hasta ser la cápsula que guarda tus cosas. Siempre es la misma forma, descrita con ocho números.",
@@ -499,6 +529,7 @@ const ES = {
   kCopy: "Copiar y cerrar",
   kPaste: "Guardar el portapapeles",
   kDiscard: "Descartar",
+  kUndo: "Deshacer",
   netTitle: "No puede conectarse a&nbsp;internet",
   netText: "Estos son todos los permisos que Glup le pide a macOS. El de red no está, así que el sistema bloquearía cualquier conexión.",
   noCopies: "Tus archivos tampoco se copian ni se mueven: la app solo recuerda dónde están.",
@@ -847,7 +878,35 @@ function use(item, byKey) {
   navigator.clipboard?.writeText(item.text ?? item.name).then(() => { take(item); put(item); say(tr(`Copied: ${item.name}`, `Copiado: ${item.name}`)) }, () => say(tr('The browser does not allow copying here', 'El navegador no deja copiar aquí')))
   closeHole()
 }
-function take(item) { pile = pile.filter(i => i !== item); space.place(item, 1); fill() }
+function take(item) { edit(() => { pile = pile.filter(i => i !== item); space.place(item, 1) }); fill() }
+
+// ---------- Undo: the history of Pile.swift ----------
+/// The pile and what was loose on the page before each change.
+let past = [], editing = false
+/// Makes every change inside it a single step to undo.
+function edit(change) {
+  if (editing) return change()
+  const was = { pile: [...pile], loose: loose() }
+  editing = true; change(); editing = false
+  if (!isPile(was.pile)) past.push(was)
+}
+const isPile = items => items.length === pile.length && items.every((item, i) => item === pile[i])
+/// What you are taking out is still in the pile until you let go.
+const loose = () => [...document.querySelectorAll('.obj')].map(el => el.item).filter(item => !pile.includes(item))
+function undo() {
+  let was = past.pop()
+  while (was && isPile(was.pile)) was = past.pop()
+  if (!was) return say(tr('Nothing to undo', 'Nada que deshacer'))
+  const swallowed = pile.includes(PAGE)
+  pile = was.pile
+  document.querySelectorAll('.obj').forEach(el => { if (!was.loose.includes(el.item)) el.remove() })
+  const here = loose()
+  was.loose.forEach(item => { if (!here.includes(item)) put(item) })
+  for (const { item } of space.things) space.place(item, pile.includes(item) ? -1 : 1)
+  sync()
+  say(tr('Undone', 'Deshecho'))
+  if (swallowed && !pile.includes(PAGE)) spitPage()
+}
 
 const get = $('[data-get]')
 document.querySelectorAll('[data-get]').forEach(a => a.addEventListener('click', () => {
@@ -861,13 +920,19 @@ function say(text) {
   clearTimeout(sayTimer); sayTimer = setTimeout(() => $('#say').classList.remove('on'), 4200)
 }
 
+/// Returns what no longer fits, already back on the page.
+function evict() {
+  if (pile.length <= 5) return
+  const out = pile.findLast(i => i !== DMG && i !== PAGE)
+  take(out); put(out)
+  return out
+}
 let taught = false
 function keep(item, at, faces = []) {
   const via = state === 'overHole' ? well : null, before = pile.length
-  pile.unshift(item); space.place(item, -1)
-  if (pile.length > 5) {
-    const out = pile.findLast(i => i !== DMG && i !== PAGE)
-    take(out); put(out)
+  let out
+  edit(() => { pile.unshift(item); space.place(item, -1); out = evict() })
+  if (out) {
     say(tr(`Five things fit: ${out.name} came out`, `Caben cinco cosas: ha salido ${out.name}`))
   } else {
     say(tr(`Saved: ${item.name}.`, `Guardado: ${item.name}.`) + (taught ? '' : tr(' Hover the notch to get it back.', ' Pasa por el notch para recuperarlo.'))); taught = true
@@ -930,7 +995,7 @@ function put(item, x, y) {
   el.onclick = e => {  // with the keyboard, Return puts it in
     if (e.detail !== 0) return
     if (item.kind === 'color') return reject({ x: 0, y: 60 })
-    el.remove(); keep(item, { x: 0, y: 60 }, [item.face()]); hit.focus({ preventScroll: true })
+    keep(item, { x: 0, y: 60 }, [item.face()]); el.remove(); hit.focus({ preventScroll: true })
   }
   $(item.host ?? '#yourmac').append(el)
   return el
@@ -1100,7 +1165,7 @@ function drag(e, item, source) {
     }
     const inside = (state === 'openDrop' || state === 'overHole') && !cancelled
     if (inside && item.kind !== 'color') {
-      el.remove(); keep(item, p, Array.from({ length: item.n ?? 1 }, item.face))
+      keep(item, p, Array.from({ length: item.n ?? 1 }, item.face)); el.remove()
     } else if (inside) {
       land(); el.offsetWidth; el.classList.add('home'); [el.style.left, el.style.top] = home; reject(p)
     } else { land(); set('dormant') }
@@ -1148,6 +1213,33 @@ function showShake() {
 }
 if (!still) new IntersectionObserver(([e], seen) => { if (e.isIntersecting) { seen.disconnect(); setTimeout(showShake, 350) } }, { threshold: .85 }).observe($('#shake'))
 
+// ---------- Screenshots ----------
+const shotFace = html('<svg viewBox="0 0 76 76"><rect y="12" width="76" height="52" rx="4" fill="#fff"/><path d="M3 15h70v46H3Z" fill="#a99aff"/><path d="M28 15h20v2a4 4 0 0 1-4 4H32a4 4 0 0 1-4-4Z"/><path d="M8 32h46M8 40h36" stroke="#000" stroke-width="6"/><path d="M8 52h8M19 52h8M30 52h8" stroke="#2a2350" stroke-width="8"/></svg>')
+let shotAt = 0, flashAt = 0
+/// They all share one slot: this one joins the others, or replaces them after two minutes. Pile.addScreenshot does the same.
+function addShot(at) {
+  const joins = performance.now() - shotAt < 12e4, n = 1 + (joins ? pile.reduce((sum, i) => sum + (i.shots ?? 0), 0) : 0)
+  shotAt = performance.now()
+  closeHole()
+  edit(() => {
+    pile = pile.filter(i => !i.shots)
+    keep({ name: n > 1 ? tr(`${n} screenshots`, `${n} capturas`) : tr('Screenshot', 'Captura'), shots: n, n: Math.min(n, 3), face: n > 1 ? group(shotFace, n) : shotFace, host: '#shots', at: [88, 17], small: [80, 13] }, at, [shotFace()])
+  })
+}
+$('#shoot').onclick = () => {
+  const at = { x: 40, y: 104 }
+  if (still) return addShot(at)
+  // Pressed many times in a row, it must not flicker.
+  if (performance.now() - flashAt > 500) { flashAt = performance.now(); $('#flash').animate([{ opacity: .9 }, { opacity: 0 }], { duration: 400, easing: 'ease-out' }) }
+  // As in macOS, the thumbnail waits in the corner. Then it goes up to the notch.
+  const x = root.clientWidth / 2 + at.x * scale, y = at.y * scale, size = innerWidth <= 600 ? 1.1 : 2.2, edge = 38 * size + 20
+  const f = shotFace(), corner = `translate(${root.clientWidth - edge - x}px, ${innerHeight - edge * .85 - y}px) scale(${size})`
+  f.style.cssText = `position:fixed;z-index:59;left:${x - 38}px;top:${y - 38}px;width:76px;height:76px;pointer-events:none`
+  document.body.append(f)
+  const land = () => { if (hand || turning) return setTimeout(land, 100); f.remove(); addShot(at) }
+  f.animate([{ transform: corner }, { transform: corner, offset: .5, easing: 'cubic-bezier(.6, -.15, .8, .6)' }, { transform: 'scale(.85)' }], { duration: 1100, fill: 'forwards' }).onfinish = land
+}
+
 // ---------- Files and text from outside: they stay in the browser ----------
 function wrap(files, text) {
   if (files.length) {
@@ -1188,13 +1280,17 @@ hit.onpointerleave = () => clearTimeout(dwell)
 hit.onclick = e => { clearTimeout(dwell); e.detail === 0 ? openByKey() : openHole() }
 addEventListener('pointerdown', e => { if (state === 'openPick' && OPEN.gap(inHole(e)) > 0) closeHole() })
 
-const lit = (e, on) => document.querySelectorAll(`kbd[data-k="${e.code}"], kbd[data-k="${e.key}"]`).forEach(k => k.classList.toggle('on', on))
+const lit = (e, on) => document.querySelectorAll(`kbd[data-k="${e.code}"], kbd[data-k="${CSS.escape(e.key)}"]`).forEach(k => k.classList.toggle('on', on))
 addEventListener('keydown', e => {
   lit(e, true)
   if (e.altKey && e.code === 'Space' && !away) { e.preventDefault(); if (!e.repeat) openByKey(); return }
   if (state !== 'openPick') return
   const tiles = [...tray.querySelectorAll('.tile')], i = tiles.indexOf(document.activeElement)
   if (e.key === 'Escape') closeHole()
+  else if (e.metaKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
+    e.preventDefault(); undo()
+    if (i >= 0) (tray.querySelectorAll('.tile')[Math.min(i, pile.length - 1)] ?? hit).focus({ preventScroll: true })
+  }
   else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
     e.preventDefault(); tiles[clamp(i + (e.key === 'ArrowRight' ? 1 : -1), 0, tiles.length - 1)]?.focus()
   } else if (e.key === 'Backspace' && tiles[i]) {
@@ -1353,6 +1449,7 @@ async function spitPage() {
   if (!sheet.hidden || turning) return
   turning = true
   closeHole(); take(PAGE); $('#say').classList.remove('on')
+  for (const was of past) was.pile = was.pile.filter(i => i !== PAGE)  // only the corner puts the page back in
   sheet.hidden = leaf.hidden = eat.hidden = false
   scrollTo({ top: scrolled, behavior: 'instant' })
   if (!still) {
@@ -1644,13 +1741,15 @@ return {
 let away = true, peeking = false
 /// Shares out the things by the side they ended on: the far ones are in the notch, the near ones around the page.
 function sync() {
-  for (const t of space.things) {
-    if (t.isApp) continue
-    const el = [...document.querySelectorAll('.obj')].find(o => o.item === t.item), kept = pile.includes(t.item)
-    if (space.isFar(t)) { el?.remove(); if (!kept) pile.unshift(t.item) }
-    else { pile = pile.filter(i => i !== t.item); if (!el) put(t.item) }
-  }
-  while (pile.length > 5) { const out = pile.findLast(i => i !== DMG && i !== PAGE); take(out); put(out) }
+  edit(() => {
+    for (const t of space.things) {
+      if (t.isApp) continue
+      const el = [...document.querySelectorAll('.obj')].find(o => o.item === t.item), kept = pile.includes(t.item)
+      if (space.isFar(t)) { el?.remove(); if (!kept) pile.unshift(t.item) }
+      else { pile = pile.filter(i => i !== t.item); if (!el) put(t.item) }
+    }
+    while (evict());
+  })
   $('#carried').textContent = space.things.some(t => !t.isApp && space.isFar(t)) ? tr('what you tossed in', 'dentro lo que tiraste') : tr('the app inside', 'la app dentro')
   fill()
 }
