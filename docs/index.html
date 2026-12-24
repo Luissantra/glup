@@ -315,7 +315,7 @@ footer a { margin-left: auto; }
           <h1 class="soft" data-i18n="title">Your Mac<br>has a hole.</h1>
           <p data-i18n="lead">It is in the notch. Drop files, images or text there and pick them up wherever you need them.</p>
           <a class="cta" data-i18n="download" data-get href="https://github.com/Luissantra/glup/releases/latest/download/Glup.dmg">Download for macOS</a>
-          <p class="needs" data-i18n="needs">1.7 MB, for macOS 15 or later on Apple Silicon</p>
+          <p class="needs" data-i18n="needs">1.4 MB, for macOS 15 or later on Apple Silicon</p>
           <p class="hint" role="status" data-i18n="hint">Toss something in, then scroll to get it.</p>
         </div>
         <div class="say m"><h2 class="soft" data-i18n="meanwhile">Meanwhile,<br>switch apps.</h2></div>
@@ -498,7 +498,7 @@ const ES = {
   title: "Tu Mac tiene<br>un agujero.",
   lead: "Está en el notch. Suelta ahí archivos, imágenes o texto y recógelos donde te hagan falta.",
   download: "Descargar para macOS",
-  needs: "1,7 MB, para macOS 15 o posterior con Apple Silicon",
+  needs: "1,4 MB, para macOS 15 o posterior con Apple Silicon",
   hint: "Tira algo al agujero y baja a buscarlo.",
   meanwhile: "Mientras tanto,<br>cambia de app.",
   stillThere: "Sigue ahí cuando vuelves.",
@@ -1714,7 +1714,7 @@ addEventListener('scroll', wake, { passive: true }); addEventListener('resize', 
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && scrollY < trip.offsetHeight) { aim = (e.clientX / innerWidth - .5) * -.22; wake() } })
 
 for (const item of ITEMS) if (item.bytes) add(item, ...(narrow ? item.nearSmall : item.near))
-add({ ...DMG, bytes: 1741207, href: get.href }, narrow ? -4.4 : -3.1, .1)
+add({ ...DMG, bytes: 1367552, href: get.href }, narrow ? -4.4 : -3.1, .1)
 const of = item => things.find(t => t.item === item)
 const isFar = t => (t.trip ? t.trip.to : Math.sign(t.l)) < 0
 return {
