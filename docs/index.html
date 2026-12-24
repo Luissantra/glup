@@ -29,7 +29,7 @@
 }
 * { box-sizing: border-box; margin: 0; }
 html { scroll-behavior: smooth; background: var(--day); }
-body { font: 420 1.0625rem/1.55 Recursive, system-ui, sans-serif; color: var(--black); overflow-x: clip; }
+body { position: relative; font: 420 1.0625rem/1.55 Recursive, system-ui, sans-serif; color: var(--black); overflow-x: clip; }
 a { color: inherit; text-underline-offset: .2em; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 :focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
@@ -158,7 +158,7 @@ code, kbd, output, .mono { font-family: Recursive, ui-monospace, monospace; font
 #agitar p { font-size: 1.1875rem; line-height: 1.45; max-width: 50ch; margin-top: 1.5rem; }
 #agitar #shook { font-weight: 750; margin-top: 1rem; min-height: 1.45em; }
 #well { position: fixed; z-index: 65; width: 160px; height: 160px; margin: -80px 0 0 -80px; pointer-events: none; }
-#wave { position: fixed; z-index: 65; aspect-ratio: 1 / .72; border: 2px solid var(--halo); border-radius: 50%; translate: -50% -50%; opacity: 0; pointer-events: none; }
+#wave { position: fixed; z-index: 65; aspect-ratio: 1; border: 2px solid var(--halo); border-radius: 50%; translate: -50% -50%; opacity: 0; pointer-events: none; }
 #trail { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: none; stroke: var(--lilac); stroke-linecap: round; stroke-linejoin: round; }
 #trail path { stroke-width: 3; }
 #trail path + path { stroke: #fff; stroke-width: 14; }
@@ -235,9 +235,30 @@ kbd.on { background: var(--lilac); color: #000; box-shadow: none; transform: tra
 @keyframes point { 0% { transform: translate(46px, 40px); } 60% { transform: none; } 72% { transform: scale(.88); } to { transform: none; } }
 @keyframes press { 0%, 62% { transform: none; fill: #fff; } 74% { transform: scale(.95); fill: var(--lilac); } to { transform: none; fill: #fff; } }
 footer { display: flex; flex-wrap: wrap; gap: .5rem 2rem; align-items: center; padding: 1rem var(--pad) 1.5rem; background: var(--violet); color: #fff; }
-footer .plain { margin-right: auto; }
+footer a { margin-left: auto; }
+.logo { width: 1.25em; height: 1.25em; margin-right: .5em; vertical-align: -.25em; fill: currentColor; }
+
+/* La esquina de la página: se levanta, se pasa como la hoja de un libro y se cuela por el agujero. */
+#eat { position: absolute; z-index: 56; left: 0; bottom: 0; width: 120px; height: 120px; clip-path: polygon(0 0, 100% 100%, 0 100%); cursor: grab; touch-action: none; }
+#eat:active { cursor: grabbing; }
+#leaf { position: absolute; z-index: 55; left: 0; bottom: 0; width: 100%; height: 100vh; height: 100svh; pointer-events: none; }
+#leaf .under { fill: var(--lilac); }
+#leaf .flap { fill: url(#paper); stroke: rgb(20 8 80 / .14); stroke-width: 10; stroke-linejoin: round; paint-order: stroke; }
+#eat:focus-visible + #leaf .flap { stroke: #fff; stroke-width: 6; }
 
 #void { position: fixed; z-index: -1; inset: 0; background: var(--lilac); display: grid; place-content: center; justify-items: center; gap: 1.5rem; padding: var(--pad); text-align: center; }
+/* El negro va por dentro del agujero y el blanco por fuera: marcan lo mismo hasta que entra la página. */
+.clocks { display: grid; grid-template-columns: repeat(2, 9.5rem); margin-bottom: 1rem; font-weight: 700; line-height: 1.25; }
+.clocks div { display: grid; justify-items: center; align-content: start; gap: .7rem; text-align: center; }
+.clocks b { font-weight: inherit; }
+.clocks svg { width: clamp(80px, min(9vw, 15vh), 124px); color: #fff; }
+.clocks circle { fill: #000; }
+.clocks path { fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: round; transform-origin: 50px 50px; rotate: var(--at); }
+.clocks div + div svg { color: #000; }
+.clocks div + div circle { fill: #fff; }
+.clocks.run div + div path { animation: run 36s linear infinite; }
+.clocks.run div + div path + path { animation-duration: 3s; }
+@keyframes run { to { rotate: calc(var(--at) + 360deg); } }
 #say { position: fixed; z-index: 80; left: 50%; top: calc(140px * var(--s)); translate: -50% 0; width: max-content; max-width: calc(100vw - 2rem); padding: .7rem 1.2rem; border-radius: 14px;
   background: #000; color: #fff; box-shadow: 0 0 0 1px var(--halo); font-size: .9375rem; opacity: 0; transition: opacity .2s; pointer-events: none; }
 #say.on { opacity: 1; }
@@ -382,7 +403,7 @@ footer .plain { margin-right: auto; }
         <b>Descargar</b>
       </a>
     </section>
-    <p class="light">Nativa y hecha en Swift. Pesa menos que la foto del atardecer.</p>
+    <p class="light"><svg class="logo" viewBox="2.4 3 18.9 17.4" aria-hidden="true"><path d="M13.543 3.41c4.114 2.47 6.545 7.162 5.549 11.131-.024.093-.05.181-.076.272l.002.001c2.062 2.538 1.5 5.258 1.236 4.745-1.072-2.086-3.066-1.568-4.088-1.043a6.803 6.803 0 0 1-.281.158l-.02.012-.002.002c-2.115 1.123-4.957 1.205-7.812-.022a12.568 12.568 0 0 1-5.64-4.838c.649.48 1.35.902 2.097 1.252 3.019 1.414 6.051 1.311 8.197-.002C9.651 12.73 7.101 9.67 5.146 7.191a10.628 10.628 0 0 1-1.005-1.384c2.34 2.142 6.038 4.83 7.365 5.576C8.69 8.408 6.208 4.743 6.324 4.86c4.436 4.466 8.527 6.996 8.527 6.996.154.085.27.154.36.213.085-.215.16-.437.224-.668.708-2.588-.09-5.548-1.893-7.992z"/></svg>Nativa y hecha en Swift. Pesa menos que la foto del atardecer.</p>
 
     <section class="install" id="instalar" data-tone="violet">
       <div class="cols">
@@ -414,12 +435,21 @@ footer .plain { margin-right: auto; }
     </div>
   </main>
   <footer>
-    <button class="plain" id="eat">Meter esta página en el agujero</button>
-    <a href="https://github.com/Luissantra/wormhole">Código en GitHub</a>
+    <a href="https://github.com/Luissantra/wormhole"><svg class="logo" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>Código en GitHub</a>
   </footer>
 </div>
 
+<button id="eat" aria-label="Pasar la página y meterla en el agujero"></button>
+<svg id="leaf" aria-hidden="true">
+  <defs><linearGradient id="paper" gradientUnits="userSpaceOnUse"><stop stop-color="#8f7df0"/><stop offset=".12" stop-color="#d9d2ff"/><stop offset=".35" stop-color="#fff"/><stop offset="1" stop-color="#e4dfff"/></linearGradient></defs>
+  <path class="under"/><path class="flap"/>
+</svg>
+
 <div id="void" hidden>
+  <div class="clocks" aria-hidden="true">
+    <div><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"/><path d="M50 50V29"/><path d="M50 50V13"/></svg><span>Hora de<br>Wormhole</span></div>
+    <div><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"/><path d="M50 50V29"/><path d="M50 50V13"/></svg><span>Hora de<br><b id="city">aquí</b></span></div>
+  </div>
   <h2>Ya solo queda la&nbsp;app.</h2>
   <a class="cta" data-get href="https://github.com/Luissantra/wormhole/releases/latest/download/Wormhole.dmg">Descargar para macOS</a>
   <button class="plain" id="back">Sacar la página</button>
@@ -780,7 +810,7 @@ function keep(item, at, faces = []) {
     f.style.cssText = `position:fixed;z-index:${via ? 66 : 59};left:${x - 38}px;top:${y - 38}px;width:76px;height:76px;pointer-events:none`
     if (faces.length > 1) { f.classList.remove('group'); f.querySelector('.count')?.remove() }  // cae cada cosa, no el grupo
     document.body.append(f)
-    const [frames, timing] = via ? [falling(via.x - x, via.y + 14 - y), { duration: 500, delay: 80 * i }]
+    const [frames, timing] = via ? [falling(via.x - x, via.y - y), { duration: 500, delay: 80 * i }]
       : [[{ transform: 'scale(.85)' }, { transform: `translate(${-at.x * scale * 2 / 3}px, ${(12 - at.y) * scale}px) rotate(25deg) scale(.1)`, opacity: 0 }], { duration: 220, delay: 40 + 80 * i, easing: 'ease-in' }]
     f.animate(frames, { ...timing, fill: 'both' }).onfinish = () => f.remove()
   })
@@ -852,16 +882,17 @@ let well = null
 /// Al lado del cursor y hacia el notch, sin salirse de la ventana. Se queda quieto, para poder apuntar.
 function openWell({ clientX: x, clientY: y }) {
   const el = Object.assign(document.createElement('canvas'), { id: 'well', width: 320, height: 320, ariaHidden: true })
-  const me = well = { el, x: clamp(x + (x > innerWidth / 2 ? -130 : 130), 80, innerWidth - 80), y: clamp(y - 50, 160, Math.max(innerHeight - 80, 160)), near: 0 }
+  const me = well = { el, x: clamp(x + (x > innerWidth / 2 ? -130 : 130), 80, innerWidth - 80), y: clamp(y - 50, 160, Math.max(innerHeight - 80, 160)), near: 0, cursor: [0, 0] }
   el.style.left = me.x + 'px'; el.style.top = me.y + 'px'
   document.body.append(el)
   const glow = getComputedStyle(root).getPropertyValue('--halo'), context = el.getContext('2d')
-  if (still) mesh(context, 0, .7, glow)
+  if (still) blob(context, 0, .7, glow)
   else {
     el.animate([{ scale: .01 }, { scale: 1 }], { duration: 400, easing: 'cubic-bezier(.3, 1.6, .5, 1)' })
     const turn = now => { if (el.isConnected) { 
       const fell = me.ended ? Math.max(now - me.ended, 0) / 1000 : 0, near = .9 + .18 * me.near
-      mesh(context, now / 1000 + 3 * fell * fell, near + (1.08 - near) * Math.min(fell / .2, 1), glow); requestAnimationFrame(turn)
+      const held = 1 - Math.min(fell / .2, 1)
+      blob(context, now / 1000 + 3 * fell * fell, near + (1.08 - near) * (1 - held), glow, me.cursor.map(v => v * held)); requestAnimationFrame(turn)
      } }
     requestAnimationFrame(turn)
   }
@@ -887,22 +918,43 @@ function closeWell(ending, things = 0) {
     me.ended = performance.now()
     el.animate([{ scale: 1 }, { scale: 1.12, offset: .4, easing: 'ease-in' }, gone], { duration: 300, delay: end - 80, fill: 'forwards' }).onfinish = () => el.remove()
     const wave = Object.assign(document.createElement('div'), { id: 'wave' })
-    wave.style.left = me.x + 'px'; wave.style.top = me.y + 14 + 'px'
+    wave.style.left = me.x + 'px'; wave.style.top = me.y + 'px'
     document.body.append(wave)
-    wave.animate([{ width: '13px', opacity: 1 }, { width: '123px', opacity: 0 }], { duration: 450, delay: end + 120, easing: 'ease-out' }).onfinish = () => wave.remove()
+    wave.animate([{ width: '35px', opacity: 1 }, { width: '145px', opacity: 0 }], { duration: 450, delay: end + 120, easing: 'ease-out' }).onfinish = () => wave.remove()
     return
   }
   el.animate([{ scale: 1, opacity: 1 }, gone], { duration: 180, delay: ending === 'rejected' ? 360 : 0, easing: 'ease-in', fill: 'forwards' }).onfinish = () => el.remove()
 }
+/// La otra boca del notch: una gota blanca cuyo borde ondula y se abomba hacia el cursor, a `x`, `y` del centro.
+function blob(c, time, scale, glow, [x, y] = [0, 0]) {
+  const far = Math.hypot(x, y), to = Math.atan2(y, x), k = c.canvas.width / 160, edge = new Path2D()
+  // Nada con el cursor en el centro, donde el ángulo hacia él da un salto.
+  const depth = 13 * Math.min(far / 40, 1) * Math.max(1 - Math.max(far - 40, 0) / 110, 0)
+  for (let i = 0; i < 120; i++) {
+    const a = i / 60 * Math.PI, off = Math.atan2(Math.sin(a - to), Math.cos(a - to))
+    const ripple = .055 * Math.sin(2 * a + time * .9) + .045 * Math.sin(3 * a - time * 1.25 + 1) + .02 * Math.sin(5 * a + time * 1.7 + 2)
+    const r = 38 * (1 + ripple) + depth * Math.exp(-off * off / .32)
+    edge.lineTo(r * Math.cos(a), r * Math.sin(a))
+  }
+  edge.closePath()
+  c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, 160, 160); c.translate(80, 80); c.scale(scale, scale)
+  // Solo la sombra de un trazo que cae fuera del lienzo: Safari no difumina con `filter`.
+  const blurred = (radius, width, alpha) => {
+    c.save(); c.globalAlpha = alpha; c.lineWidth = width; c.strokeStyle = c.shadowColor = glow
+    c.shadowBlur = 2 * radius * k * scale; c.shadowOffsetX = 400 * k * scale; c.translate(-400, 0); c.stroke(edge); c.restore()
+  }
+  blurred(5, 7, .9)
+  c.fillStyle = '#fff'; c.fill(edge)
+  c.save(); c.clip(edge); blurred(6, 11, .45); c.restore()
+  c.globalAlpha = .95; c.strokeStyle = glow; c.lineWidth = 1; c.stroke(edge); c.globalAlpha = 1
+}
 /// La misma malla en embudo del viaje, vista desde arriba en ángulo.
-function mesh(c, time, scale, glow, shade = true) {
+function mesh(c, time, scale, glow) {
   const b = 13, edge = 58, fade = l => (1 - l / edge) ** .8
   const point = (l, a) => { const r = Math.hypot(b, l); return [r * Math.cos(a), r * Math.sin(a) * .72 - .44 * b * Math.asinh(l / b) + 14] }
   const ring = l => { c.beginPath(); for (let i = 0; i < 60; i++) c.lineTo(...point(l, i / 30 * Math.PI)); c.closePath() }
   const k = c.canvas.width / 160
   c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, 160, 160); c.translate(80, 80); c.scale(scale, scale)
-  // Más oscuro hacia la garganta, para que las líneas se lean sobre cualquier fondo.
-  if (shade) for (let i = 0; i < 30; i++) { const u = i / 30; ring(edge * (1 - u)); c.fillStyle = `rgb(29 18 112 / ${.02 + .16 * u * u})`; c.fill() }
   c.strokeStyle = glow; c.lineWidth = 1
   for (let step = 0; step < 8; step++) {
     c.beginPath()
@@ -918,7 +970,7 @@ function near(e) {
   const p = cursor = inHole(e)
   if (shaken(p)) { if (well) closeWell('dismissed'); else if (state === 'attentive') openWell(e) }
   const dx = well ? e.clientX - well.x : 0, dy = well ? e.clientY - well.y : 0
-  if (well) well.near = 1 - clamp((Math.hypot(dx, dy) - 30) / 140, 0, 1)
+  if (well) { well.near = 1 - clamp((Math.hypot(dx, dy) - 30) / 140, 0, 1); well.cursor = [dx, dy] }
   const inside = state === 'openDrop' ? Math.abs(p.x) < 192 && p.y < 120 : Math.abs(p.x) < NOTCH.w / 2 + 24 && p.y < 80
   const next = inside ? 'openDrop' : well && Math.max(Math.abs(dx), Math.abs(dy)) < 70 ? 'overHole' : 'attentive'
   if (next !== state) { halt(); set(next) } else aimAt()
@@ -1116,7 +1168,7 @@ $('#tint').oninput = e => root.style.setProperty('--halo', e.target.value)
 {
   const dot = $('.dot'), context = dot.querySelector('canvas').getContext('2d')
   let time = 0, last = 0, spinning = false
-  const draw = () => mesh(context, time, 1.25, '#9a88ff', false)
+  const draw = () => mesh(context, time, 1.25, '#9a88ff')
   const spin = now => {
     time += Math.min((now - last) / 1000, .05) * 2; last = now; draw()
     spinning = dot.matches(':hover, :focus-visible')
@@ -1133,53 +1185,156 @@ if (!still) {
 }
 
 // ---------- Tragarse la página ----------
-let scrolled = 0
-const fold = () => {
-  const p = $('#page'), h = p.offsetHeight
-  p.style.transformOrigin = `50% ${scrolled + 16}px`
-  return [{ transform: 'none', clipPath: `inset(${scrolled}px 0px ${h - scrolled - innerHeight}px 0px round 0px)` },
-    { transform: 'rotate(7deg) scale(.02)', clipPath: `inset(${scrolled}px 0px ${h - scrolled - innerHeight}px 0px round 400px)` }]
+const eat = $('#eat'), leaf = $('#leaf'), sheet = $('#page'), REST = [54, 54], LIFTED = [104, 104]
+/// Hasta dónde se ha llevado la esquina, desde la suya: a la derecha y hacia arriba.
+let corner = REST, goal = REST, lifting = false, turning = false, scrolled = 0
+const mixed = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t)
+
+/// Dobla la hoja por la mediatriz entre su esquina y adonde se ha llevado. En reposo basta con pintar el hueco;
+/// `open` recorta la página de verdad y deja ver lo que hay debajo.
+function bend(open) {
+  const W = leaf.clientWidth, H = leaf.clientHeight, above = sheet.offsetHeight - H, [x, y] = corner
+  const top = turning ? scrolled - above : -above, page = [[0, top], [W, top], [W, H], [0, H]]
+  const side = p => (p[0] - x / 2) * x - (p[1] - H + y / 2) * y  // positivo en lo que sigue plano
+  const cut = sign => page.flatMap((p, i) => {
+    const q = page[(i + 1) % 4], a = side(p) * sign, b = side(q) * sign
+    return [...(a >= 0 ? [p] : []), ...(a * b < 0 ? [mixed(p, q, a / (a - b))] : [])]
+  })
+  const folded = cut(-1), at = p => p.map(v => v.toFixed(1)).join(' ')
+  const line = points => points.length ? 'M' + points.map(at).join('L') + 'Z' : ''
+  const flip = p => { const k = 2 * side(p) / (x * x + y * y); return [p[0] - k * x, p[1] + k * y] }
+  const [under, flap] = leaf.querySelectorAll('path'), paper = $('#paper')
+  under.setAttribute('d', open ? '' : line(folded))
+  // Los dos bordes que llegan a la punta se comban hacia el doblez, como el papel.
+  const back = folded.map(flip), tip = folded.indexOf(page[3]), n = back.length, before = back[(tip + n - 1) % n], after = back[(tip + 1) % n]
+  const bow = p => at(mixed(mixed(p, back[tip], .5), [x / 2, H - y / 2], .16))
+  flap.setAttribute('d', `M${at(before)}Q${bow(before)} ${at(back[tip])}Q${bow(after)} ${at(after)}${Array.from({ length: n - 3 }, (_, i) => 'L' + at(back[(tip + 2 + i) % n])).join('')}Z`)
+  Object.entries({ x1: x / 2, y1: H - y / 2, x2: x, y2: H - y }).forEach(([k, v]) => paper.setAttribute(k, v))
+  sheet.style.clipPath = open ? `polygon(${cut(1).map(p => `${p[0].toFixed(1)}px ${(p[1] + above).toFixed(1)}px`).join()})` : ''
 }
-$('#eat').onclick = async () => {
-  if (state !== 'dormant' || pile.includes(PAGE)) return
-  const p = $('#page')
-  scrolled = scrollY; $('#void').hidden = false
+/// La esquina sigue a `goal`, con algo de peso.
+function lift(to) {
+  if (turning || eat.hidden) return
+  goal = to
+  if (lifting) return
+  lifting = true
+  let last = performance.now()
+  const step = now => {
+    if (turning) return lifting = false
+    corner = still ? goal : mixed(corner, goal, 1 - Math.exp(-Math.min(now - last, 50) / 70)); last = now
+    lifting = Math.hypot(corner[0] - goal[0], corner[1] - goal[1]) > .3
+    const open = !$('#void').hidden
+    if (!lifting) { corner = goal; if (goal === REST) $('#void').hidden = true }
+    bend(open && !$('#void').hidden)
+    if (lifting) requestAnimationFrame(step)
+  }
+  requestAnimationFrame(step)
+}
+const glide = (to, ms, ease) => new Promise(done => {
+  const from = corner, start = performance.now()
+  const step = now => {
+    const t = clamp((now - start) / ms, 0, 1)
+    corner = mixed(from, to, ease(t)); bend(true)
+    t < 1 ? requestAnimationFrame(step) : done()
+  }
+  requestAnimationFrame(step)
+})
+/// La garganta, vista desde la esquina, y lo que hace la hoja ya doblada para entrar por ella.
+function mouth() {
+  const above = sheet.offsetHeight - leaf.clientHeight
+  sheet.style.transformOrigin = `50% ${scrolled + 16}px`; leaf.style.transformOrigin = `50% ${scrolled + 16 - above}px`
+  return [leaf.clientWidth / 2, sheet.offsetHeight - scrolled - 16]
+}
+const SUCK = [{ transform: 'none' }, { transform: 'rotate(-8deg) scale(.02)' }]
+const both = (frames, timing) => Promise.all([sheet, leaf].map(el => el.animate(frames, timing).finished))
+
+// La ciudad del huso de quien mira, como en el reloj mundial: Europe/Madrid es Madrid.
+const zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''
+if (zone.includes('/')) $('#city').textContent = zone.split('/').pop().replaceAll('_', ' ')
+/// Descubre lo que hay debajo, con los dos relojes en hora.
+function uncover() {
+  const now = new Date(), minutes = now.getHours() * 60 + now.getMinutes()
+  document.querySelectorAll('.clocks svg').forEach((clock, i) => {
+    const at = minutes + (still && i ? 300 : 0), [hour, minute] = clock.querySelectorAll('path')
+    hour.style.setProperty('--at', at / 2 % 360 + 'deg'); minute.style.setProperty('--at', at * 6 % 360 + 'deg')
+  })
+  $('.clocks').classList.remove('run'); $('#void').hidden = false
+}
+async function turnPage() {
+  if (turning) return
+  if (state !== 'dormant' || pile.includes(PAGE)) return lift(REST)
+  turning = true; scrolled = scrollY; stopped = Date.now()
+  uncover()
   document.body.append(hole); hole.classList.add('out')  // el agujero no se traga a sí mismo
   if (!still) {
-    play(step => step({ tip: 0, depth: 130, spread: 84 }, 620))
-    p.style.pointerEvents = 'none'
-    await p.animate(fold(), { duration: 620, easing: 'cubic-bezier(.6, 0, .85, .25)' }).finished
-    p.style.pointerEvents = ''
+    play(step => step({ tip: 0, depth: 130, spread: 84 }, 1000))
+    sheet.style.pointerEvents = 'none'
+    await glide(mouth(), 620, t => t * t * (3 - 2 * t))
+    await both(SUCK, { duration: 380, easing: 'cubic-bezier(.5, 0, .9, .5)' })
+    sheet.style.pointerEvents = ''
   }
-  p.hidden = true
+  if (!still) $('.clocks').classList.add('run')
+  sheet.hidden = leaf.hidden = eat.hidden = true; sheet.style.clipPath = ''
+  turning = false; corner = goal = REST
   keep(PAGE, { x: 0, y: 60 }); $('#back').focus({ preventScroll: true })
 }
 async function spitPage() {
-  const p = $('#page')
-  if (!p.hidden) return
+  if (!sheet.hidden || turning) return
+  turning = true
   closeHole(); take(PAGE); $('#say').classList.remove('on')
-  p.hidden = false
+  sheet.hidden = leaf.hidden = eat.hidden = false
   scrollTo({ top: scrolled, behavior: 'instant' })
   if (!still) {
     play(step => step({ tip: 0, depth: 90, spread: 70 }, 200))
-    await p.animate(fold().reverse(), { duration: 560, easing: 'cubic-bezier(.15, .8, .3, 1)' }).finished
+    corner = mouth(); bend(true)
+    await both([...SUCK].reverse(), { duration: 420, easing: 'cubic-bezier(.15, .7, .4, 1)' })
+    await glide(REST, 560, t => 1 - (1 - t) ** 3)
   }
+  turning = false; corner = goal = REST; bend(false)
   $('#void').hidden = true; bar.after(hole); hole.classList.remove('out'); aimAt()
-  $('#eat').focus({ preventScroll: true })
-  age()
+  eat.focus({ preventScroll: true })
+  catchUp()
 }
-let aged = 0, aging = false
-/// Cerca de un agujero el tiempo va más despacio: al volver, fuera han pasado años. El reloj tarda un poco en enterarse.
-async function age() {
-  if (aging) return
-  aging = true
-  const now = new Date().getFullYear(), from = now + aged
-  aged += 7
-  say(`Dentro ha sido un momento. Aquí fuera han pasado ${aged} años.`)
-  for (let year = from; year <= now + aged; year++) { $('time').textContent = year; await sleep(still ? 0 : 160) }
-  await sleep(3200)
-  aging = false; clock()
+/// Cerca de un agujero el tiempo casi no pasa: el reloj de la página sale parado en la hora a la que entró
+/// y corre un día entero hasta alcanzar a la de fuera.
+let stopped = 0
+function catchUp() {
+  const from = stopped, start = performance.now(), all = Date.now() - from + 864e5
+  if (still) { stopped = 0; return clock() }
+  const step = now => {
+    const t = clamp((now - start - 500) / 2600, 0, 1), ease = t * t * (3 - 2 * t)
+    if (t === 1 || turning) { if (!turning) { stopped = 0; clock() } return }
+    clock(from + all * ease); requestAnimationFrame(step)
+  }
+  requestAnimationFrame(step)
 }
+
+eat.onpointerdown = e => {
+  if (e.button || !e.isPrimary || turning) return
+  const x0 = e.clientX, y0 = e.clientY
+  eat.dragged = false; eat.setPointerCapture?.(e.pointerId); uncover()
+  eat.onpointermove = e => {
+    if (!eat.dragged && Math.hypot(e.clientX - x0, e.clientY - y0) < 4) return
+    eat.dragged = true
+    const r = leaf.getBoundingClientRect()
+    lift([clamp(e.clientX - r.left, 20, r.width), clamp(r.bottom - e.clientY, 20, r.height)])
+  }
+  eat.onpointerup = eat.onpointercancel = e => {
+    eat.onpointermove = eat.onpointerup = eat.onpointercancel = null
+    if (!eat.dragged) return
+    if (e.type === 'pointerup' && Math.hypot(...goal) > Math.min(innerWidth, innerHeight) * .4) turnPage(); else lift(REST)
+  }
+}
+eat.onclick = () => { if (!eat.dragged) turnPage(); eat.dragged = false }
+eat.onpointerenter = () => { if (!eat.onpointermove) lift(LIFTED) }
+eat.onfocus = () => { if (eat.matches(':focus-visible')) lift(LIFTED) }
+eat.onpointerleave = eat.onblur = () => { if (!eat.onpointermove) lift(REST) }
+new ResizeObserver(() => { if (!turning && !leaf.hidden) bend(!$('#void').hidden) }).observe(leaf)
+// La primera vez que se llega al final, la esquina se levanta un momento.
+if (!still) new IntersectionObserver(([e], seen) => {
+  if (!e.isIntersecting) return
+  seen.disconnect(); setTimeout(() => { if (goal === REST) lift(LIFTED) }, 500); setTimeout(() => { if (goal === LIFTED && !eat.matches(':hover, :focus-visible')) lift(REST) }, 1100)
+}, { threshold: .9 }).observe(leaf.querySelector('.flap'))
 $('#back').onclick = spitPage
 
 // ---------- El viaje ----------
@@ -1445,8 +1600,8 @@ function tint() {
 for (const f of [arrive, tint]) { addEventListener('scroll', f, { passive: true }); addEventListener('resize', f) }
 
 // ---------- Arranque ----------
-const clock = () => { if (!aging) document.querySelector('time').textContent = new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }) }
-clock(); setInterval(clock, 10000)
+const clock = (at = Date.now()) => { $('time').textContent = new Date(at).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }) }
+clock(); setInterval(() => { if (!stopped) clock() }, 10000)
 addEventListener('resize', fit); fit(); fill()
 things.filter(t => !t.bytes).forEach(t => put(t))
 hole.dataset.state = state; drop.draw(dormant()); arrive(); tint()
