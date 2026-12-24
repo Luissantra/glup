@@ -272,19 +272,13 @@ footer a { margin-left: auto; }
 #leaf .flap { fill: url(#paper); stroke: rgb(20 8 80 / .14); stroke-width: 10; stroke-linejoin: round; paint-order: stroke; }
 #eat:focus-visible + #leaf .flap { stroke: #fff; stroke-width: 6; }
 
-#void { position: fixed; z-index: -1; inset: 0; background: var(--lilac); display: grid; place-content: center; justify-items: center; gap: 1.5rem; padding: var(--pad); text-align: center; }
-/* Black goes inside the hole and white outside: they show the same time until the page goes in. */
-.clocks { display: grid; grid-template-columns: repeat(2, 9.5rem); margin-bottom: 1rem; font-weight: 700; line-height: 1.25; }
-.clocks div { display: grid; justify-items: center; align-content: start; gap: .7rem; text-align: center; }
-.clocks b { font-weight: inherit; }
-.clocks svg { width: clamp(80px, min(9vw, 15vh), 124px); color: #fff; }
-.clocks circle { fill: #000; }
-.clocks path { fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: round; transform-origin: 50px 50px; rotate: var(--at); }
-.clocks div + div svg { color: #000; }
-.clocks div + div circle { fill: #fff; }
-.clocks.run div + div path { animation: run 36s linear infinite; }
-.clocks.run div + div path + path { animation-duration: 3s; }
-@keyframes run { to { rotate: calc(var(--at) + 360deg); } }
+#void { position: fixed; z-index: -1; inset: 0; background: var(--lilac); overflow: hidden; }
+#scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+#pet { position: absolute; left: 0; top: 0; width: 80px; height: 80px; image-rendering: pixelated; cursor: pointer; }
+#bubble { position: absolute; left: 0; top: 0; width: max-content; margin-top: -8px; padding: .6rem .9rem; background: #fff; font-size: .9375rem; font-weight: 700; line-height: 1.35; text-align: center; opacity: 0;
+  box-shadow: 0 -4px #000, 0 4px #000, -4px 0 #000, 4px 0 #000; }
+#bubble.on { opacity: 1; }
+#bubble::after { content: ""; position: absolute; left: calc(var(--tail) - 4px); top: 100%; width: 8px; height: 8px; background: #000; }
 #say { position: fixed; z-index: 80; left: 50%; top: calc(140px * var(--s)); translate: -50% 0; width: max-content; max-width: calc(100vw - 2rem); padding: .7rem 1.2rem; border-radius: 14px;
   background: #000; color: #fff; box-shadow: 0 0 0 1px var(--halo); font-size: .9375rem; opacity: 0; transition: opacity .2s; pointer-events: none; }
 #say.on { opacity: 1; }
@@ -488,13 +482,9 @@ footer a { margin-left: auto; }
 </svg>
 
 <div id="void" hidden>
-  <div class="clocks" aria-hidden="true">
-    <div><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"/><path d="M50 50V29"/><path d="M50 50V13"/></svg><span data-i18n="timeThere">Time in<br>Glup</span></div>
-    <div><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"/><path d="M50 50V29"/><path d="M50 50V13"/></svg><span data-i18n="timeHere">Time in<br><b id="city">your city</b></span></div>
-  </div>
-  <h2 data-i18n="onlyApp">Only the app is&nbsp;left.</h2>
-  <a class="cta" data-i18n="download" data-get href="https://github.com/Luissantra/glup/releases/latest/download/Glup.dmg">Download for macOS</a>
-  <button class="plain" id="back" data-i18n="back">Take the page out</button>
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <canvas id="pet" width="20" height="20" aria-hidden="true"></canvas>
+  <p id="bubble" data-i18n="inNotch">The page is in the notch.<br>Take it out from there.</p>
 </div>
 <dialog id="film" data-i18n-label="film" aria-label="Glup video">
   <video controls playsinline preload="none" width="1920" height="1080"></video>
@@ -573,10 +563,7 @@ const ES = {
   step4: "Pulsa <b>Abrir igualmente</b>. Solo hace falta esta vez.",
   code: "Código en GitHub",
   eat: "Pasar la página y meterla en el agujero",
-  timeThere: "Hora de<br>Glup",
-  timeHere: "Hora de<br><b id=\"city\">aquí</b>",
-  onlyApp: "Ya solo queda la&nbsp;app.",
-  back: "Sacar la página",
+  inNotch: "La página está en el notch.<br>Sácala de ahí.",
 }
 if (es) {
   root.lang = 'es'
@@ -1450,21 +1437,18 @@ function mouth() {
   sheet.style.transformOrigin = `50% ${scrolled + 16}px`; leaf.style.transformOrigin = `50% ${scrolled + 16 - above}px`
   return [leaf.clientWidth / 2, sheet.offsetHeight - scrolled - 16]
 }
-const SUCK = [{ transform: 'none' }, { transform: 'rotate(-8deg) scale(.02)' }]
+/// It narrows first and then goes up, like water down a drain.
+const SUCK = [{ transform: 'none' }, { transform: 'scale(.22, .85)', offset: .6 }, { transform: 'scale(.02, 0)' }]
+/// On the way out it falls as a thread, opens when it has room and settles.
+const SPIT = [{ transform: 'scale(.02, 0)', easing: 'cubic-bezier(.5, 0, .8, .6)' }, { transform: 'scale(.14, .62)', offset: .4, easing: 'cubic-bezier(.2, .5, .4, 1)' }, { transform: 'scale(1.02, 1)', offset: .82, easing: 'ease-in-out' }, { transform: 'none' }]
+const TITLE = document.title
 const both = (frames, timing) => Promise.all([sheet, leaf].map(el => el.animate(frames, timing).finished))
 
 // The city of the viewer's time zone, as in a world clock: Europe/Madrid is Madrid.
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''
-if (zone.includes('/')) $('#city').textContent = zone.split('/').pop().replaceAll('_', ' ')
-/// Uncovers what is underneath, with both clocks on time.
-function uncover() {
-  const now = new Date(), minutes = now.getHours() * 60 + now.getMinutes()
-  document.querySelectorAll('.clocks svg').forEach((clock, i) => {
-    const at = minutes + (still && i ? 300 : 0), [hour, minute] = clock.querySelectorAll('path')
-    hour.style.setProperty('--at', at / 2 % 360 + 'deg'); minute.style.setProperty('--at', at * 6 % 360 + 'deg')
-  })
-  $('.clocks').classList.remove('run'); $('#void').hidden = false
-}
+const city = zone.includes('/') ? zone.split('/').pop().replaceAll('_', ' ') : tr('your city', 'aquí')
+/// Uncovers what is underneath.
+function uncover() { $('#void').hidden = false; rift() }
 async function turnPage() {
   if (turning) return
   if (state !== 'dormant' || pile.includes(PAGE)) return lift(REST)
@@ -1478,23 +1462,28 @@ async function turnPage() {
     await both(SUCK, { duration: 380, easing: 'cubic-bezier(.5, 0, .9, .5)' })
     sheet.style.pointerEvents = ''
   }
-  if (!still) $('.clocks').classList.add('run')
   sheet.hidden = leaf.hidden = eat.hidden = true; sheet.style.clipPath = ''
   turning = false; corner = goal = REST
-  keep(PAGE, { x: 0, y: 60 }); $('#back').focus({ preventScroll: true })
+  document.title = tr('(it was here)', '(estaba aquí)')
+  keep(PAGE, { x: 0, y: 60 }); $('#say').classList.remove('on')  // what is underneath already says it
+  hit.focus({ preventScroll: true })
 }
 async function spitPage() {
   if (!sheet.hidden || turning) return
-  turning = true
+  turning = true; document.title = TITLE
   closeHole(); take(PAGE); $('#say').classList.remove('on')
   for (const was of past) was.pile = was.pile.filter(i => i !== PAGE)  // only the corner puts the page back in
   sheet.hidden = leaf.hidden = eat.hidden = false
   scrollTo({ top: scrolled, behavior: 'instant' })
   if (!still) {
-    play(step => step({ tip: 0, depth: 90, spread: 70 }, 200))
+    play(async step => { await step({ tip: 0, depth: 120, spread: 84 }, 200); await step({ tip: 0, depth: 40, spread: 60 }, 260) })
     corner = mouth(); bend(true)
-    await both([...SUCK].reverse(), { duration: 420, easing: 'cubic-bezier(.15, .7, .4, 1)' })
-    await glide(REST, 560, t => 1 - (1 - t) ** 3)
+    const out = both(SPIT, { duration: 720, delay: 130, fill: 'backwards' })
+    await sleep(480)  // the corner drops while the page is still opening, and bounces once
+    await glide(REST, 520, t => t * t * (3 - 2 * t))
+    await glide([92, 92], 130, t => 1 - (1 - t) ** 2)
+    await glide(REST, 170, t => t * t)
+    await out
   }
   turning = false; corner = goal = REST; bend(false)
   $('#void').hidden = true; bar.after(hole); hole.classList.remove('out'); aimAt()
@@ -1520,6 +1509,7 @@ eat.onpointerdown = e => {
   const x0 = e.clientX, y0 = e.clientY
   eat.dragged = false; eat.setPointerCapture?.(e.pointerId); uncover()
   eat.onpointermove = e => {
+    if (!e.buttons) return eat.onpointercancel(e)  // let go where the page could not see it: it does not follow a free pointer
     if (!eat.dragged && Math.hypot(e.clientX - x0, e.clientY - y0) < 4) return
     eat.dragged = true
     const r = leaf.getBoundingClientRect()
@@ -1541,7 +1531,208 @@ if (!still) new IntersectionObserver(([e], seen) => {
   if (!e.isIntersecting) return
   seen.disconnect(); setTimeout(() => { if (goal === REST) lift(LIFTED) }, 500); setTimeout(() => { if (goal === LIFTED && !eat.matches(':hover, :focus-visible')) lift(REST) }, 1100)
 }, { threshold: .9 }).observe(leaf.querySelector('.flap'))
-$('#back').onclick = spitPage
+
+// ---------- What is left without the page: broken spacetime ----------
+/// Starts it; it stops by itself when the page covers it again.
+const rift = (() => {
+const VOID = $('#void'), PX = 4, INK = '#000', LILAC = '#a99aff', VIOLET = '#5438db', MIST = '#d9d2ff'
+const scene = $('#scene'), sc = scene.getContext('2d'), petEl = $('#pet'), pc = petEl.getContext('2d'), bubble = $('#bubble')
+const rnd = (a, b) => a + Math.random() * (b - a), hash = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v) }
+
+let W = 0, H = 0, shards = [], chips = [], memory = null, trail = []
+addEventListener('pointermove', e => { if (!VOID.hidden && !still) trail.push({ x: e.clientX, y: e.clientY, t: performance.now() }) })
+
+/// The page as an old console would remember it: a few flat colors and thick pixels.
+function remember() {
+  const c = document.createElement('canvas'), w = c.width = 256, h = c.height = 128, g = c.getContext('2d', { willReadFrequently: true })
+  g.fillStyle = VIOLET; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'
+  g.font = '900 24px Recursive, monospace'; g.fillText(tr('Your Mac', 'Tu Mac'), 6, 26); g.fillText(tr('has a hole', 'tiene un'), 6, 48); if (es) g.fillText('agujero', 6, 70)
+  g.fillStyle = INK; for (let i = 0; i < 4; i++) g.fillRect(6 + i * 62, 78, 54, 34)
+  g.fillStyle = LILAC; for (let i = 0; i < 4; i++) { g.fillRect(14 + i * 62, 86, 24, 3); g.fillRect(14 + i * 62, 93, 38, 3); g.fillRect(14 + i * 62, 100, 16, 3) }
+  g.fillStyle = MIST; for (let y = 0; y < 60; y += 2) for (let x = 170; x < 250; x++) if ((x + y / 2) % 4 < 60 / (y + 14)) g.fillRect(x, y, 1, 1)
+  const d = g.getImageData(0, 0, w, h), pal = [[0, 0, 0], [255, 255, 255], [84, 56, 219], [169, 154, 255], [217, 210, 255]]
+  for (let i = 0; i < d.data.length; i += 4) {
+    const [r, gg, b] = pal.reduce((m, q) => dist(q, d.data, i) < dist(m, d.data, i) ? q : m)
+    d.data[i] = r; d.data[i + 1] = gg; d.data[i + 2] = b
+  }
+  g.putImageData(d, 0, 0)
+  c.busy = []  // tiles with something drawn in them: a plain block says little
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 32; x++) {
+    let n = 0; const o = ((y * 8) * w + x * 8) * 4
+    for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const p = o + (j * w + i) * 4; if (d.data[p] !== d.data[o] || d.data[p + 2] !== d.data[o + 2]) n++ }
+    if (n > 8) c.busy.push([x, y])
+  }
+  return c
+}
+const dist = (q, d, i) => (q[0] - d[i]) ** 2 + (q[1] - d[i + 1]) ** 2 + (q[2] - d[i + 2]) ** 2
+/// Panes of broken space. Two are clocks, one for each side of the hole; the rest, the page at another moment.
+function shard(i, x, y, size, clock) {
+  const n = clock ? 6 : 4 + i % 2, a0 = clock ? .5 : rnd(0, 6)
+  return { x: x * W, y: y * H, i, clock, size, seed: rnd(0, 99), born: performance.now() / 1000,
+    pts: Array.from({ length: n }, (_, k) => { const a = a0 + k / n * 6.283 + rnd(-.2, .2), l = size * (clock ? rnd(138, 160) : rnd(100, 170)); return [Math.cos(a) * l, Math.sin(a) * l * (clock ? 1 : .8)] }) }
+}
+function build() {
+  W = innerWidth; H = innerHeight; const dpr = devicePixelRatio || 1
+  scene.width = W * dpr; scene.height = H * dpr; sc.setTransform(dpr, 0, 0, dpr, 0, 0)
+  memory ??= remember(); chips = []
+  const small = W < 700, k = Math.min(1, H / 760), apart = Math.max(.14, 165 * k / W)
+  shards = [shard(0, small ? .27 : .5 - apart, small ? .33 : .43, small ? .6 : k, 'glup'), shard(1, small ? .73 : .5 + apart, small ? .43 : .47, small ? .6 : k, 'city'),
+    ...(small ? [[.8, .2, .42], [.16, .55, .42], [.75, .64, .5]] : [[.1, .24, .85], [.9, .2, .8], [.13, .72, .8], [.88, .7, .9]]).map(([x, y, s], i) => shard(i + 2, x, y, s * (small ? 1 : k)))]
+}
+const throat = () => [W / 2, 20]
+function bentGrid(t, gap, color, width) {
+  const [nx, ny] = throat()
+  const at = (x, y) => { const dx = nx - x, dy = ny - y, d = Math.hypot(dx, dy) + 1, k = .8 * Math.exp(-d / 230) + 5 * Math.sin(d / 45 + t * 2.2) * Math.exp(-d / 600) / d; return [x + dx * k, y + dy * k] }
+  sc.strokeStyle = color; sc.lineWidth = width; sc.beginPath()
+  for (let x = (W / 2) % gap - gap; x < W + gap; x += gap) for (let y = -gap, p = 1; y < H + gap; y += 14, p = 0) sc[p ? 'moveTo' : 'lineTo'](...at(x, y))
+  for (let y = 20; y < H + gap; y += gap) for (let x = -gap, p = 1; x < W + gap; x += 14, p = 0) sc[p ? 'moveTo' : 'lineTo'](...at(x, y))
+  sc.stroke()
+}
+function drawBroken(t) {
+  sc.fillStyle = LILAC; sc.fillRect(0, 0, W, H)
+  bentGrid(t, 58, 'rgb(84 56 219 / .38)', 1.5)
+  if (!still && sheet.hidden) loosen(t)
+  for (const s of [...shards].sort((a, b) => !!a.clock - !!b.clock)) {  // the clocks stay in front of what flies by
+    const beat = Math.floor(t / 2.6 + s.seed), jolt = !still && (t / 2.6 + s.seed) % 1 < .07, jx = jolt ? rnd(-14, 14) * s.size : 0
+    const x = s.x + 6 * Math.sin(t * .5 + s.seed) + jx, y = s.y + 8 * Math.cos(t * .4 + s.seed), turn = .06 * Math.sin(t * .3 + s.seed)
+    const grown = still ? 1 : clamp((t - s.born) / .35, 0, 1), f = s.gone ? (t - s.gone) / 1.5 : 0, [nx, ny] = throat()
+    const far = s.pts.map(([px, py]) => Math.hypot(x + px - nx, y + py - ny)), near = Math.min(...far), wide = Math.max(...far) - near
+    // The closest corner goes first, so the pane stretches on its way in
+    const corners = s.pts.map(([px, py], k) => {
+      const g = clamp(f * 1.5 - .5 * (far[k] - near) / wide, 0, 1) ** 2, cx = x + (px * Math.cos(turn) - py * Math.sin(turn)) * grown, cy = y + (px * Math.sin(turn) + py * Math.cos(turn)) * grown
+      return [cx + (nx - cx) * g, cy + (ny - cy) * g]
+    })
+    const outline = (dx, dy) => { sc.beginPath(); corners.forEach(([px, py], k) => sc[k ? 'lineTo' : 'moveTo'](px + dx, py + dy)); sc.closePath() }
+    outline(7 * s.size, 9 * s.size); sc.fillStyle = '#000'; sc.fill()
+    sc.save(); outline(0, 0); sc.clip()
+    const night = s.i % 3 === 1, pale = s.clock === 'city' || s.i % 3 === 2
+    sc.fillStyle = s.clock ? (pale ? MIST : VIOLET) : night ? '#1d1270' : pale ? MIST : VIOLET; sc.fillRect(0, 0, W, H)
+    const mx = corners.reduce((a, c) => a + c[0], 0) / corners.length, my = corners.reduce((a, c) => a + c[1], 0) / corners.length
+    sc.translate(s.clock ? x : mx, s.clock ? y : my); sc.rotate(s.clock ? turn + (pale ? .07 : -.07) : (hash(s.i, 1) - .5) * 1.5); sc.scale(s.size * grown, s.size * grown)
+    sc.save(); sc.translate(-W / 2, -H / 2); bentGrid(-t * .6 + s.seed, 34, pale ? 'rgb(84 56 219 / .3)' : 'rgb(169 154 255 / .35)', 1); sc.restore()
+    if (s.clock) { sc.scale(1.2, 1.2); face(s.clock, t) }
+    else {
+      sc.fillStyle = pale ? '#000' : '#fff'; sc.font = '900 64px Recursive, monospace'; sc.textAlign = 'left'
+      const texts = es ? ['Tu Mac tiene', 'un agujero.', 'agujero un'] : ['Your Mac has', 'a hole.', 'hole a has']
+      texts.forEach((line, k) => sc.fillText(line, -230 + 60 * hash(beat, k), -50 + k * 62))
+    }
+    sc.restore()
+    outline(0, 0); sc.strokeStyle = '#fff'; sc.lineWidth = 2; sc.stroke()
+  }
+  fly(t)
+  // The picture itself slips sideways for an instant
+  if (!still && t % 3.7 < .16) for (let i = 0; i < 5; i++) {
+    const y = hash(i, Math.floor(t * 12)) * H, h = 8 + 40 * hash(i, 3), dpr = devicePixelRatio || 1
+    sc.drawImage(scene, 0, y * dpr, W * dpr, h * dpr, (hash(i, Math.floor(t * 14)) - .5) * 90, y, W, h)
+  }
+  // Your pointer, as it was a moment ago
+  const now = performance.now(); trail = trail.filter(p => now - p.t < 1700)
+  if (trail.length) for (const [ago, alpha] of [[1500, .25], [1000, .45], [500, .7]]) {
+    const p = trail.findLast(q => now - q.t >= ago); if (!p) continue
+    sc.save(); sc.translate(p.x, p.y); sc.globalAlpha = alpha; sc.beginPath()
+    for (const [i, [a, b]] of [[0, 0], [0, 17], [4, 13.5], [7, 20], [9.6, 19], [6.8, 12.6], [12, 12.4]].entries()) sc[i ? 'lineTo' : 'moveTo'](a, b)
+    sc.closePath(); sc.fillStyle = '#000'; sc.fill(); sc.strokeStyle = '#fff'; sc.lineWidth = 1.5; sc.stroke(); sc.restore()
+  }
+}
+/// In the hole, the hour the page went in. Outside, time races.
+function face(which, t) {
+  const inside = which === 'glup', at = new Date(stopped || Date.now()), start = at.getHours() * 60 + at.getMinutes()
+  const minutes = start + (inside ? 0 : still ? 300 : swallowed ? (t - swallowed) * 20 : 0)
+  sc.fillStyle = inside ? '#000' : '#fff'; sc.beginPath(); sc.arc(0, -28, 58, 0, 7); sc.fill()
+  sc.strokeStyle = inside ? '#fff' : '#000'; sc.lineWidth = 8; sc.lineCap = 'round'
+  for (const [turns, length] of [[minutes / 720, 25], [minutes / 60, 43]]) { const a = turns * 2 * Math.PI; sc.beginPath(); sc.moveTo(0, -28); sc.lineTo(Math.sin(a) * length, -28 - Math.cos(a) * length); sc.stroke() }
+  sc.fillStyle = inside ? '#fff' : '#000'; sc.font = '700 19px Recursive, sans-serif'; sc.textAlign = 'center'
+  sc.fillText(tr('Time in', 'Hora de'), 0, 58); sc.fillText(inside ? 'Glup' : city, 0, 80)
+}
+let swallowed = 0, nextChip = 0, nextGone = 0
+/// Things come loose: crumbs all the time and, now and then, a whole pane, whose place another one takes.
+function loosen(t) {
+  if (t > nextChip) {
+    nextChip = t + rnd(.25, .7)
+    const s = shards[Math.floor(rnd(0, shards.length))]
+    if (!s.gone) { const [px, py] = s.pts[Math.floor(rnd(0, s.pts.length))], [sx, sy] = memory.busy[Math.floor(rnd(0, memory.busy.length))]; chips.push({ x: s.x + px, y: s.y + py, sx, sy, t, size: rnd(0, 1) < .3 ? 32 : 24, falls: Math.random() < .25 }) }
+  }
+  if (t > nextGone) {
+    nextGone = t + rnd(6, 10)
+    const whole = shards.filter(s => !s.clock && !s.gone); whole[Math.floor(rnd(0, whole.length))].gone = t
+  }
+  shards.forEach((s, k) => { if (s.gone && t - s.gone > 1.5) { gulp(); shards[k] = { ...shard(s.i, s.x / W, s.y / H, s.size), born: t + 1.2 } } })
+}
+const gulp = () => { if (state === 'dormant' && !turning) play(step => step({ tip: 0, depth: 26, spread: 40 }, 110)) }
+/// Pixels to the hole, circling it a little; some fall to the floor, where the pet finds them.
+function fly(t) {
+  sc.imageSmoothingEnabled = false
+  const [nx, ny] = throat(), snap = v => Math.round(v / PX) * PX
+  chips = chips.filter(c => {
+    const age = t - c.t; let x, y, size = c.size
+    if (c.falls) { x = c.x; y = Math.min(c.y + 420 * age * age, H - size); c.down = y === H - size; c.at = x + size / 2; if (age > 25) return false }
+    else {
+      const f = (age / 2.4) ** 2; if (f >= 1) return false
+      const d = Math.hypot(c.x - nx, c.y - ny) * (1 - f), a = Math.atan2(c.y - ny, c.x - nx) + (c.x < nx ? -1 : 1) * .5 * Math.sin(Math.PI * f)
+      x = nx + Math.cos(a) * d; y = ny + Math.sin(a) * d; size = Math.max(PX, snap(c.size * (1 - f)))
+    }
+    sc.drawImage(memory, c.sx * 8, c.sy * 8, 8, 8, snap(x), c.falls ? y : snap(y), size, size)
+    return true
+  })
+}
+
+/// A bit of notch that came off: flat on top, round below, with legs.
+const pet = { x: 0, y: 0, vy: 0, dir: 1, mode: 'fall', until: 0, bite: -9, squash: 0 }
+function drawPet(t) {
+  const walking = pet.mode === 'walk', step = walking ? Math.floor(t * 8) % 4 : 0, air = pet.mode === 'fall', eating = t - pet.bite < .28
+  const box = (c, x, y, w, h) => { pc.fillStyle = c; pc.fillRect(x, y, w, h) }
+  pc.clearRect(0, 0, 20, 20)
+  const y = air ? 3 : pet.squash > t ? 6 : 4 + (step % 2 ? 0 : walking ? 1 : 0), h = air ? 13 : pet.squash > t ? 10 : 12
+  box(INK, 2, y, 16, 1); box(INK, 3, y, 14, h - 2); box(INK, 4, y, 12, h - 1); box(INK, 5, y, 10, h)
+  const foot = y + h, floor = 20 - foot
+  if (!air) { box(INK, 6 + (step === 1 ? pet.dir : 0), foot, 3, step === 1 ? floor - 1 : floor); box(INK, 11 + (step === 3 ? pet.dir : 0), foot, 3, step === 3 ? floor - 1 : floor) }
+  else { box(INK, 6, foot, 2, 2); box(INK, 12, foot, 2, 2) }
+  const up = isOpen() || pet.mode === 'look', dx = up ? 0 : walking ? pet.dir : 0
+  if (t % 3.4 < .13) { box('#fff', 6 + dx, y + 5, 3, 1); box('#fff', 11 + dx, y + 5, 3, 1) }
+  else for (const ex of [6, 11]) { box('#fff', ex + dx, y + 3, 3, 4); box(INK, ex + dx + (up ? 1 : walking ? 1 + pet.dir : 1), y + (up ? 3 : 5), 1, 2) }
+  if (eating) box(LILAC, 7 + dx, y + 8, 6, 3); else if (air) box(LILAC, 9, y + 8, 2, 2)
+}
+function movePet(t, dt) {
+  const size = 20 * PX, floor = H - size, lo = 8, hi = W - size - 8
+  if (still) { pet.x = W / 2 - size / 2; pet.y = floor; pet.mode = 'look'; pet.landed = true }
+  else if (pet.mode === 'fall') {
+    pet.vy += 1500 * dt; pet.y += pet.vy * dt
+    if (pet.y >= floor) { pet.y = floor; pet.vy = 0; pet.squash = t + .16; pet.mode = 'look'; pet.until = t + (pet.landed ? .5 : 4.5); pet.landed = true }
+  } else if (pet.mode === 'look') { if (t > pet.until && !isOpen()) { pet.mode = 'walk'; pet.until = t + rnd(3, 7); if (Math.random() < .5) pet.dir *= -1 } }
+  else {
+    pet.x += pet.dir * 74 * dt
+    if (pet.x < lo || pet.x > hi) { pet.x = clamp(pet.x, lo, hi); pet.dir *= -1 }
+    if (t > pet.until || isOpen()) { pet.mode = 'look'; pet.until = t + rnd(1.6, 3.4) }
+  }
+  if (pet.mode !== 'fall') chips = chips.filter(c => {  // it eats the crumbs
+    if (!c.down || Math.abs(c.at - pet.x - size / 2 - pet.dir * 14) > 26) return true
+    pet.bite = t; return false
+  })
+  const crumb = chips.find(c => c.down); if (crumb && pet.mode === 'walk') pet.dir = crumb.at > pet.x + size / 2 ? 1 : -1
+  const x = Math.round(pet.x / PX) * PX, y = Math.round(pet.y / PX) * PX
+  petEl.style.transform = `translate(${x}px, ${y}px)`
+  bubble.classList.toggle('on', pet.landed && pet.mode === 'look')
+  const w = bubble.offsetWidth, left = clamp(x + size / 2 - w / 2, 8, W - w - 8)
+  bubble.style.transform = `translate(${left}px, ${pet.y - bubble.offsetHeight - 2}px)`; bubble.style.setProperty('--tail', x + size / 2 - left + 'px')
+}
+petEl.onclick = () => { if (pet.mode !== 'fall') { pet.mode = 'fall'; pet.vy = -620; pet.bite = performance.now() / 1000 } }
+let before = 0, running = false
+function live(now) {
+  if (VOID.hidden) return running = false
+  requestAnimationFrame(live)
+  if (W !== innerWidth || H !== innerHeight) build()
+  const t = still ? 1 : now / 1000, dt = Math.min(t - before, .05)
+  before = t
+  if (!swallowed && sheet.hidden) {  // the page has just gone in, and the pet drops from the notch
+    swallowed = t; nextGone = t + 6
+    Object.assign(pet, { mode: 'fall', vy: 0, landed: false, x: W / 2 - 10 * PX, y: -10 * PX })
+  }
+  petEl.hidden = bubble.hidden = !swallowed
+  drawBroken(t)
+  if (swallowed) { movePet(t, dt); drawPet(t) }
+}
+return () => { swallowed = 0; if (running) return; running = true; build(); requestAnimationFrame(live) }
+})()
 
 // ---------- The trip ----------
 const space = (ITEMS => {
