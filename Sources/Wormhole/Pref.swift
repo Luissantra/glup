@@ -18,6 +18,8 @@ extension Pref<Bool> {
     static let shakeToDrop = Pref(key: "shakeToDrop", initial: true)
     /// What is dropped in the hole by the cursor is seen falling in.
     static let holeSwallows = Pref(key: "holeSwallows", initial: true)
+    /// The drop a shake opens is black, as the notch, instead of white.
+    static let blackDrop = Pref(key: "blackDrop", initial: false)
     /// What is taken out or copied stays in the pile.
     static let keepsTaken = Pref(key: "keepsTaken", initial: false)
     static let showsCounter = Pref(key: "showsCounter", initial: true)

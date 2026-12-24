@@ -3,6 +3,7 @@
 Fecha: 2026-12-24
 
 Estado: aprobado en conversación el 2026-12-24.
+Ampliado y aprobado el mismo día con el aspecto "Gota", que pasa a ser el de partida.
 Sustituye la sección "Agitar para guardar" de `2026-12-23-drop-motion-design.md`, salvo en el modo "Sin agujero".
 
 ## Intención
@@ -22,9 +23,12 @@ Hoy toda la pantalla pasa a ser destino y no se ve dónde va a caer.
 
 ## Aspecto
 
-Se elige en Ajustes, en "Aspecto del agujero", y los dos usan el color del halo.
+Se elige en Ajustes, en "Aspecto del agujero", y los tres usan el color del halo.
 
-- **Malla** (de partida): la malla en embudo de la landing, con la garganta negra como la gota del notch.
+- **Gota** (de partida): la contrapartida del notch, una gota de contorno irregular que ondula y se abomba hacia el cursor.
+  Es blanca, y se puede cambiar a negra en "Color de la gota".
+  En blanco lleva el halo más ancho y un tinte por dentro del borde, para distinguirse sobre una ventana blanca.
+- **Malla**: la malla en embudo de la landing, con la garganta negra como la gota del notch.
 - **Agujero negro**: disco negro con un anillo de luz que gira.
 
 ## Animación
@@ -63,7 +67,7 @@ macOS dibuja lo que se arrastra por encima de todas las ventanas, así que el ag
 
 1. `WormholeState`: estado `overHole`, con el arrastre sobre el agujero; levantar el botón no lo termina, para que llegue la entrega.
 2. `NotchGeometry.holeRect`: dónde se abre.
-3. `HolePanel.swift`: la ventana, el dibujo de los dos aspectos con `Canvas` y las opciones.
+3. `HolePanel.swift`: la ventana, el dibujo de los tres aspectos con `Canvas` y las opciones.
 4. `DropTargetView`: sirve para el notch y para el agujero.
 5. `AppController`: abre, cierra y entrega; `WormholeView`: el notch se abomba cuando algo llega por el agujero.
 6. `SettingsView`, README y lista de pruebas.

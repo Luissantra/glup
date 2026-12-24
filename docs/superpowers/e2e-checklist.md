@@ -48,7 +48,7 @@
 - [ ] Con el agujero abierto, soltar en el notch: entra como siempre.
 - [ ] Agitar otra vez, o cancelar con Esc: el agujero se cierra.
 - [ ] Soltar en el agujero un color: se sacude y no se guarda.
-- [ ] "Malla" y "Agujero negro", en "Completo" y "Discreto", sobre fondo claro y oscuro.
+- [ ] "Gota" blanca y negra, "Malla" y "Agujero negro", en "Completo" y "Discreto", sobre fondo claro y oscuro.
 - [ ] "Reducir movimiento" con "Completo": agujero pequeño y quieto, solo fundidos.
 - [ ] "Sin agujero": agitar y soltar en cualquier punto guarda; agitar dos veces y soltar sobre una carpeta deja el archivo en la carpeta.
 - [ ] Arrastrar con normalidad, con cambios de dirección, no activa el gesto.

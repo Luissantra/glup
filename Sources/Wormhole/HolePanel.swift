@@ -20,13 +20,15 @@ enum HoleMotion: String {
 }
 
 enum HoleLook: String {
+    /// The other end of the notch: a drop as liquid and uneven, white unless the user wants it black.
+    case drop
     /// The funnel of the landing page, with the notch's black for a throat.
     case mesh
     case blackHole
 
     static let key = "holeLook"
 
-    static var current: HoleLook { UserDefaults.standard.string(forKey: key).flatMap(Self.init) ?? .mesh }
+    static var current: HoleLook { UserDefaults.standard.string(forKey: key).flatMap(Self.init) ?? .drop }
 
     /// Where things fall in, from the center of the hole.
     var throat: CGPoint { CGPoint(x: 0, y: self == .mesh ? 14 : 0) }
@@ -99,6 +101,7 @@ struct HoleView: View {
     @State private var opacity = 0.0
     @State private var shakes = 0
     @AppStorage(GlowColor.key) private var glowColor = GlowColor.violet
+    @AppStorage(.blackDrop) private var blackDrop
 
     /// Reaches everything drawn: a drop on a part of the window that is not a destination would be lost.
     private static let reach: CGFloat = 140
@@ -159,7 +162,10 @@ struct HoleView: View {
         if case .swallowed(let images) = model.ending {
             swallowing(images, time: time, elapsed: max(date.timeIntervalSince(model.endedAt), 0))
         } else {
-            drawing(time: time, scale: Self.size(near: nearness(of: NSEvent.mouseLocation))).scaleEffect(scale).opacity(opacity)
+            let mouse = NSEvent.mouseLocation
+            drawing(time: time, scale: Self.size(near: nearness(of: mouse)),
+                    cursor: CGPoint(x: mouse.x - center.x, y: center.y - mouse.y))
+                .scaleEffect(scale).opacity(opacity)
         }
     }
 
@@ -170,10 +176,11 @@ struct HoleView: View {
         let end = images.isEmpty ? 0.1 : Self.fall + Self.gap * Double(images.count - 1)
         let first = Self.size(near: nearness(of: CGPoint(x: center.x + model.from.x, y: center.y - model.from.y)))
         let gulp = done(end - 0.08, 0.12), closing = pow(done(end + 0.04, 0.2), 2), wave = 1 - pow(1 - done(end + 0.12, 0.45), 2)
-        let width = look.throatSize.width * 0.5 + 110 * wave
+        let width = look.throatSize.width * 0.5 + 110 * wave, held = 1 - done(0, 0.2)
         return ZStack {
             // Spins faster and faster.
-            drawing(time: time + 3 * elapsed * elapsed, scale: first + (1.08 - first) * done(0, 0.2))
+            drawing(time: time + 3 * elapsed * elapsed, scale: first + (1.08 - first) * done(0, 0.2),
+                    cursor: CGPoint(x: model.from.x * held, y: model.from.y * held))
                 .scaleEffect(max((1 + 0.12 * gulp) * (1 - closing), 0.01))
                 .opacity(1 - pow(closing, 4))
             Ellipse()
@@ -195,18 +202,50 @@ struct HoleView: View {
 
     private static func size(near: Double) -> Double { 0.9 + 0.18 * near }
 
-    private func drawing(time: Double, scale: Double) -> some View {
+    /// `cursor` is from the center of the hole, y downwards; at the center it pulls nothing.
+    private func drawing(time: Double, scale: Double, cursor: CGPoint = .zero) -> some View {
         Canvas { context, size in
             context.translateBy(x: size.width / 2, y: size.height / 2)
             context.scaleBy(x: scale, y: scale)
             switch look {
+            case .drop: Self.drop(&context, time, glowColor.color, isBlack: blackDrop, cursor: cursor)
             case .mesh: Self.mesh(&context, time, glowColor.color)
             case .blackHole: Self.blackHole(&context, time, glowColor.color)
             }
         }
     }
 
-    // MARK: Looks. Both within 60 pt of the center, time in seconds.
+    // MARK: Looks. All within 60 pt of the center, time in seconds.
+
+    /// Its edge ripples in waves that never line up, and bulges toward the cursor as the notch does.
+    private static func drop(_ context: inout GraphicsContext, _ time: Double, _ glow: Color, isBlack: Bool, cursor: CGPoint) {
+        let distance = hypot(cursor.x, cursor.y), toCursor = atan2(cursor.y, cursor.x)
+        // Nothing with the cursor at the center, where the angle to it jumps.
+        let depth = 13 * min(distance / 40, 1) * max(1 - max(distance - 40, 0) / 110, 0)
+        let edge = Path { path in
+            path.addLines((0..<120).map { i in
+                let a = Double(i) / 120 * 2 * .pi, off = remainder(a - toCursor, 2 * .pi)
+                let ripple = 0.055 * sin(2 * a + time * 0.9) + 0.045 * sin(3 * a - time * 1.25 + 1) + 0.02 * sin(5 * a + time * 1.7 + 2)
+                let r = 38 * (1 + ripple) + depth * exp(-off * off / 0.32)
+                return CGPoint(x: r * cos(a), y: r * sin(a))
+            })
+            path.closeSubpath()
+        }
+        context.drawLayer { halo in
+            halo.addFilter(.blur(radius: 5))
+            halo.stroke(edge, with: .color(glow.opacity(0.9)), lineWidth: isBlack ? 5 : 7)
+        }
+        context.fill(edge, with: .color(isBlack ? .black : .white))
+        if !isBlack {
+            // Tinted inside the edge, to tell it from a white window.
+            context.drawLayer { tint in
+                tint.clip(to: edge)
+                tint.addFilter(.blur(radius: 6))
+                tint.stroke(edge, with: .color(glow.opacity(0.45)), lineWidth: 11)
+            }
+        }
+        context.stroke(edge, with: .color(glow.opacity(isBlack ? 0.7 : 0.95)), lineWidth: 1)
+    }
 
     private static func blackHole(_ context: inout GraphicsContext, _ time: Double, _ glow: Color) {
         context.fill(circle(60), with: .radialGradient(Gradient(colors: [glow.opacity(0.75), glow.opacity(0)]),

@@ -140,7 +140,8 @@ private struct PileSettings: View {
     @AppStorage(.shakeToDrop) private var shakeToDrop
     @AppStorage(.shakeSensitivity) private var shakeSensitivity
     @AppStorage(HoleMotion.key) private var holeMotion = HoleMotion.full
-    @AppStorage(HoleLook.key) private var holeLook = HoleLook.mesh
+    @AppStorage(HoleLook.key) private var holeLook = HoleLook.drop
+    @AppStorage(.blackDrop) private var blackDrop
     @AppStorage(.holeSwallows) private var holeSwallows
     @AppStorage(.capacity) private var capacity
     @AppStorage(.keepsTaken) private var keepsTaken
@@ -197,8 +198,15 @@ private struct PileSettings: View {
                     }
                     if holeMotion != .none {
                         Picker("Aspecto del agujero", selection: $holeLook) {
+                            Text("Gota").tag(HoleLook.drop)
                             Text("Malla").tag(HoleLook.mesh)
                             Text("Agujero negro").tag(HoleLook.blackHole)
+                        }
+                        if holeLook == .drop {
+                            Picker("Color de la gota", selection: $blackDrop) {
+                                Text("Blanco").tag(false)
+                                Text("Negro").tag(true)
+                            }
                         }
                     }
                     if holeMotion == .full { Toggle("Animar cómo se traga lo que sueltas", isOn: $holeSwallows) }
